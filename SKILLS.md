@@ -93,7 +93,7 @@ navigator.pop();
 ## 3. Integrasi Neon Serverless PostgreSQL
 
 ### 3.1 Detail Koneksi
-- **Koneksi String**: `postgresql://neondb_owner:npg_An3OriHysUC0@ep-snowy-haze-at8e3hc2-pooler.c-9.us-east-1.aws.neon.tech/GEMINIFLO?sslmode=require&channel_binding=require`
+- **Koneksi String**: `postgresql://<user>:<password>@<host>/<database>?sslmode=require`
 - **Host**: `ep-snowy-haze-at8e3hc2-pooler.c-9.us-east-1.aws.neon.tech`
 - **Port**: `5432`
 - **Database**: `GEMINIFLO`

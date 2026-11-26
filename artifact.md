@@ -1,0 +1,38 @@
+# Template contract
+
+- Reference: `C:\Users\VIVOBOOK\Downloads\Template JINRPL.docx`
+- SHA-256: `2cf7b7cf82b0e6a42d61d28c036782210b6d17b5a073665e652353fab1b64273`
+- Render evidence: `C:\Users\VIVOBOOK\Documents\TUGAS KAMPUS NOW\GEMINIFLO\template-reference-render` (3 pages, rendered and visually inspected)
+- Sections: 3; portrait A4 (210 x 297 mm); margins L 30 mm, R/T/B 25 mm; header 15 mm, footer 13 mm. Section 1 is one column; section 2 is continuous two columns with 5 mm gap; section 3 is even-page two columns.
+- Header/footer: preserve all existing text, fonts, rules, tab positions, fields, and page number layout byte-for-byte; header says `Jurnal Informatika dan Rekayasa Perangkat Lunak`, ISSN/e-ISSN and volume/page line; footer says `TEKNIK INFORMATIKA-UNIVERSITAS WAHID HASYIM` with page number.
+- Typography/layout: Times New Roman; body 11 pt, single-spaced, justified, first-line indent 10 mm. Title 14 pt bold uppercase. Author 11 pt bold; institution/address 11 pt; correspondence email 10 pt. Abstract is one column, 10 pt italic, max 200 words, left/right indents 40/35 mm. Keywords 3-5 terms alphabetically, 10 pt italic. Main text two columns.
+- Content order: title/authors/affiliation/email; Abstrak; Kata kunci; PENDAHULUAN; TINJAUAN PUSTAKA; METODE; HASIL DAN PEMBAHASAN; KESIMPULAN; optional acknowledgements; references (omit per explicit user instruction).
+- Headings: main sections 11 pt bold uppercase, left aligned, unnumbered. Subsection headings 11 pt bold, title case, numbered. Keep heading directly with following text.
+- Figures: centered; figure image; one blank line; centered bold caption below the image; explanatory paragraph immediately after caption. Tables: bold caption above, left aligned; compact centered table with three horizontal rules; explanatory paragraph below.
+- Editable slots: body paras 0-13 include title block/abstract/keywords; first continuous section break after para 15 begins two-column article body; remove template teaching prose, example equations/table/chart, citations, references, and editorial invitation within the paper body. Preserve header, footer, page geometry, section breaks, styles/theme/numbering/relations and untouched non-body parts. Reuse source formatting for all new paragraphs and figures.
+- Known original section positions: a continuous section break after body paragraph 15 begins two columns. A second section break after paragraph 20 starts the next two-column section. Preserve section properties but replace/remove obsolete example content and keep paper body in template-defined two-column area.
+- Template package parts (path, size, sha256):
+  - `[Content_Types].xml` | 2589 bytes | `adcad6f93fca44e0c3081014655fc5914b73eba6d78ac07b9a5d210cbd6bd3f9`
+  - `_rels/.rels` | 590 bytes | `e19238d7a71fa7a2490776252686f70e2de6238c87cd509b5e3a3cc07c2ea4df`
+  - `word/_rels/document.xml.rels` | 2501 bytes | `e4747225b9951f5d23d6ca191337a94300d816b67586698d864862bd5c562229`
+  - `word/document.xml` | 103857 bytes | `bcfeeda7b71d39fdf5caf10dc8a9556fff1f6bc253b6fe16d0190cba97b9f10d`
+  - `word/header1.xml` | 7704 bytes | `a053615cc4e8e624cd48893cdf62c11a31b4312ccee57768cca875675cf8d103`
+  - `word/endnotes.xml` | 1127 bytes | `08d756c49450879d04ac42ce2721e676f04ce966b1ad4d7af2e591b4e90e9b81`
+  - `word/header2.xml` | 8426 bytes | `206c24a986e579aa0f5a9d0358a4e4915e49c5afd8f2669578c9112aea4d0efa`
+  - `word/footnotes.xml` | 1133 bytes | `3d3f210f5ca02f2ba7b3bf6fc4615625a8ae93fa2888361a1565edb8e041a1e5`
+  - `word/footer2.xml` | 2075 bytes | `3ea12ec1aff7862ba4121bfabca7e099eeae2a4dd2cb7e90b5b1b5ef367a0fac`
+  - `word/footer1.xml` | 1827 bytes | `dc8038ee3f338113836356d2d55dcda0a8aba009bd309f14b4ceca156cb81ee7`
+  - `word/charts/chart1.xml` | 3622 bytes | `f3038615c434351a1cb7de1c8322fcc990594b7526666fab54e075f0b0a9b004`
+  - `word/theme/theme1.xml` | 6992 bytes | `bf4992e3fa7832e5c68fdbc4ec5189c8e5d347fef03c5ba2522ad704bde5078f`
+  - `word/charts/_rels/chart1.xml.rels` | 304 bytes | `066047c565a44bdf1ecec2ebb2602ddb6d96a1ddef1112be4c912573b6e663a0`
+  - `word/settings.xml` | 9223 bytes | `358650bee30190acab9b2843c37011db7c1cde4233967a1fae1348cd9ff397c8`
+  - `word/styles.xml` | 25708 bytes | `02e541d88a8946faba18e9236856dad6d08008ef11eddbe7e691863a0d9698f9`
+  - `customXml/itemProps1.xml` | 341 bytes | `8f69b8fb4b244e8f769555737bf54e3575c9bf7a61056cdb3e0632b7992077b0`
+  - `word/numbering.xml` | 20733 bytes | `016368751d14eed64a04cd4963ddc47fb6c50a9959d1389b680013125372bbc3`
+  - `customXml/_rels/item1.xml.rels` | 296 bytes | `80482f86e196171d66001e0e74d1900408a3aaf2463e54005d251b5f2db9a0b0`
+  - `customXml/item1.xml` | 218 bytes | `1fc01cc6a58bc89a29efdf1fb9a2c49d25d8001d7f62c377a0527b6c48720fe4`
+  - `docProps/app.xml` | 1368 bytes | `44516211f6fb10775d2bfad08b7b69a9d4498e39eec2ca0b63ac14bb1a0f87bd`
+  - `docProps/core.xml` | 914 bytes | `2eb50669c311a9b79ecd2570f4e305375f0479d100016eaf582aaef46404b7f4`
+  - `word/fontTable.xml` | 3779 bytes | `f4bba2da1db917d162fd2c33f82bf119cc1a55911e256e2f9b13438c8617e75c`
+  - `word/webSettings.xml` | 703 bytes | `2f908d47a724b5ea262e045882987b6258d5e0f352365f1f4cb9759b730aaf14`
+  - `word/stylesWithEffects.xml` | 26414 bytes | `9434977e885b0b017164396d6adf91d5b43c9c041ad0770d81cb77163e8d516d`

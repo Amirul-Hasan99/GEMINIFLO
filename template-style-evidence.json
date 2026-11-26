@@ -1,0 +1,147 @@
+{
+  "input": "C:\\Users\\VIVOBOOK\\Downloads\\Template JINRPL.docx",
+  "fonts_by_char_count": {
+    "Century Gothic": 306,
+    "Arial": 135,
+    "AvantGarde Bk BT": 48
+  },
+  "direct_run_formatting_runs": 370,
+  "direct_paragraph_formatting_paragraphs": 76,
+  "heading_like_paragraphs_not_heading_style": [
+    {
+      "para_index": 3,
+      "text": "Nadia Khalimatussa\u2019diyah1*, Agung Riyantomo2, Arief Hidayat3 (11 pt, bold)",
+      "style": "Normal"
+    },
+    {
+      "para_index": 10,
+      "text": "Abstrak (10 pt, bold)",
+      "style": "Normal"
+    },
+    {
+      "para_index": 17,
+      "text": "PETUNJUK UMUM",
+      "style": "Normal"
+    },
+    {
+      "para_index": 22,
+      "text": "PETUNJUK PENULISAN",
+      "style": "Normal"
+    },
+    {
+      "para_index": 23,
+      "text": "Penulisan Persamaan",
+      "style": "Normal"
+    },
+    {
+      "para_index": 28,
+      "text": "Penyajian Gambar dan Tabel",
+      "style": "Normal"
+    },
+    {
+      "para_index": 39,
+      "text": "Penulisan Kutipan (gunakan MENDELEY)",
+      "style": "Normal"
+    },
+    {
+      "para_index": 42,
+      "text": "DAFTAR PUSTAKA (hanya yang ada kutipannya di artikel, gunakan MENDELEY)",
+      "style": "Normal"
+    },
+    {
+      "para_index": 53,
+      "text": "Redaksi Jurnal \u201dINFORMATIKA dan Rekayasa Perangkat Lunak\u201d",
+      "style": "Normal"
+    },
+    {
+      "para_index": 68,
+      "text": "Jurnal Informatika dan Rekayasa Perangkat Lunak \tISSN 2656-2855",
+      "style": "Normal"
+    },
+    {
+      "para_index": 71,
+      "text": "TEKNIK INFORMATIKA-UNIVERSITAS WAHID HASYIM\t3",
+      "style": "Normal"
+    },
+    {
+      "para_index": 72,
+      "text": "Jurnal Informatika dan Rekayasa Perangkat Lunak \tISSN 2656-2855",
+      "style": "Normal"
+    },
+    {
+      "para_index": 75,
+      "text": "TEKNIK INFORMATIKA-UNIVERSITAS WAHID HASYIM\t3",
+      "style": "Normal"
+    },
+    {
+      "para_index": 76,
+      "text": "Jurnal Informatika dan Rekayasa Perangkat Lunak \tISSN 2656-2855",
+      "style": "Normal"
+    },
+    {
+      "para_index": 79,
+      "text": "TEKNIK INFORMATIKA-UNIVERSITAS WAHID HASYIM\t3",
+      "style": "Normal"
+    }
+  ],
+  "examples": {
+    "direct_paragraph_formatting": [
+      {
+        "para_index": 1,
+        "text": "Template Format Penulisan Paper Jurnal \u201cInformatika Dan Rekayasa Perangkat Lunak\u201d (14 pt, bold, huruf kapital tiap awal ",
+        "style": "Normal"
+      },
+      {
+        "para_index": 2,
+        "text": "<satu spasi>",
+        "style": "Normal"
+      },
+      {
+        "para_index": 3,
+        "text": "Nadia Khalimatussa\u2019diyah1*, Agung Riyantomo2, Arief Hidayat3 (11 pt, bold)",
+        "style": "Normal"
+      },
+      {
+        "para_index": 4,
+        "text": "1 Jurusan SISTEM INFORMASI , Fakultas TEKNOLOGI INFORMASI, Universitas Hasyim Asy\u2019ari (11 pt)",
+        "style": "Normal"
+      },
+      {
+        "para_index": 5,
+        "text": "Tebuireng, Jalan Irian Jaya No.55, Kabupaten Jombang, Jawa Timur 61471. ",
+        "style": "Normal"
+      }
+    ],
+    "direct_run_formatting": [
+      {
+        "para_index": 1,
+        "run_text": "Template Format Penulisan Paper ",
+        "style": "Normal"
+      },
+      {
+        "para_index": 1,
+        "run_text": "Jurnal",
+        "style": "Normal"
+      },
+      {
+        "para_index": 1,
+        "run_text": " \u201cInformatika Dan Rekayasa Perangkat Lunak\u201d ",
+        "style": "Normal"
+      },
+      {
+        "para_index": 1,
+        "run_text": "(1",
+        "style": "Normal"
+      },
+      {
+        "para_index": 1,
+        "run_text": "4",
+        "style": "Normal"
+      }
+    ]
+  },
+  "notes": [
+    "Direct formatting is not always wrong, but it often causes inconsistent output when templates change.",
+    "Heading-like paragraphs not using Heading styles can break TOC and accessibility."
+  ]
+}
