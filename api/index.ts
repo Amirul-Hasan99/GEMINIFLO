@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Pool } from '@neondatabase/serverless';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { bookingReview, catalogProducts, changeBookingStatus, createBooking, expirePendingBookings, FirebaseTokenError, firebaseLogin, listReviews, markBookingReturned, productAvailability } from './feature-routes.js';
+import { bookingReview, catalogProducts, changeBookingStatus, createBooking, expirePendingBookings, FirebaseTokenError, firebaseLogin, listReviews, markBookingReturned, productAvailability, verifiedRegistrationClaims } from './feature-routes.js';
 
 const g = globalThis as typeof globalThis & { geminiPool?: Pool };
 const db = () => {
@@ -92,8 +92,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const d = body(req), name = val(d, 'name'), username = val(d, 'username').toLowerCase(), email = val(d, 'email').toLowerCase(), phone = val(d, 'phone'), password = val(d, 'password');
       if (!name || !phone || !/^[a-z0-9][a-z0-9._]{2,29}$/.test(username) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 6 || password !== val(d, 'password_confirmation')) return fail(res, 400, 'Data registrasi tidak valid.');
       if (email === 'geminiflo@admin.com') return fail(res, 409, 'Email admin hanya digunakan untuk akun admin.');
+      const verificationToken = val(d, 'firebase_id_token');
+      if (!verificationToken) return fail(res, 401, 'Verifikasi email wajib diselesaikan sebelum membuat akun.');
+      let claims;
+      try {
+        claims = await verifiedRegistrationClaims(verificationToken, email);
+      } catch (error) {
+        if (error instanceof FirebaseTokenError) return fail(res, 401, error.message);
+        throw error;
+      }
+      const matches = await sql.query(`SELECT id,name,username,email,phone,role,avatar_url FROM users WHERE LOWER(email)=$1 OR LOWER(username)=$2 LIMIT 2`, [email, username]);
+      const emailMatch = matches.rows.find((user: any) => user.email.toLowerCase() === email);
+      const usernameMatch = matches.rows.find((user: any) => user.username.toLowerCase() === username && user.id !== emailMatch?.id);
+      if (usernameMatch) return fail(res, 409, 'Username sudah digunakan. Pilih username lain.');
+      if (emailMatch?.role === 'admin') return fail(res, 409, 'Email admin hanya digunakan untuk akun admin.');
       const salt = token();
-      const { rows } = await sql.query(`INSERT INTO users(id,name,username,email,phone,role,avatar_url,password_salt,password_hash) VALUES($1,$2,$3,$4,$5,'user',$6,$7,$8) RETURNING id,name,username,email,phone,role,avatar_url`, [id('USR'),name,username,email,phone,d.avatar ?? null,salt,passwordHash(password,salt)]);
+      const hashedPassword = passwordHash(password, salt);
+      if (emailMatch) {
+        const { rows } = await sql.query(`UPDATE users SET name=$1,username=$2,phone=$3,avatar_url=COALESCE($4,avatar_url),password_salt=$5,password_hash=$6 WHERE id=$7 AND role='user' RETURNING id,name,username,email,phone,role,avatar_url`, [name,username,phone,d.avatar ?? null,salt,hashedPassword,emailMatch.id]);
+        if (!rows[0]) return fail(res, 409, 'Akun ini tidak dapat diperbarui melalui pendaftaran pelanggan.');
+        return createSession(res, rows[0]);
+      }
+      const { rows } = await sql.query(`INSERT INTO users(id,name,username,email,phone,role,avatar_url,password_salt,password_hash) VALUES($1,$2,$3,$4,$5,'user',$6,$7,$8) RETURNING id,name,username,email,phone,role,avatar_url`, [id('USR'),name,username,email,phone,d.avatar ?? null,salt,hashedPassword]);
       return createSession(res, rows[0], 201);
     }
     if (root === 'login' && method === 'POST') {

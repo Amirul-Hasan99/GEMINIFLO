@@ -7,6 +7,7 @@ import {
   firebaseLogin,
   firebaseProjectId,
   FirebaseTokenError,
+  verifiedRegistrationClaims,
 } from '../api/feature-routes.ts';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
@@ -66,6 +67,28 @@ test('expired Firebase ID token is rejected as expired', async () => {
   await assert.rejects(
     firebaseClaims(createFirebaseToken({ exp: now - 1 })),
     (error) => error instanceof FirebaseTokenError && /kedaluwarsa/.test(error.message),
+  );
+});
+
+test('email registration accepts a verified token only for the same email address', async () => {
+  const claims = await verifiedRegistrationClaims(
+    createFirebaseToken(),
+    'Customer@Example.com',
+  );
+  assert.equal(claims.email, 'customer@example.com');
+  await assert.rejects(
+    verifiedRegistrationClaims(
+      createFirebaseToken(),
+      'another@example.com',
+    ),
+    (error) => error instanceof FirebaseTokenError && /tidak cocok/.test(error.message),
+  );
+  await assert.rejects(
+    verifiedRegistrationClaims(
+      createFirebaseToken({ email_verified: false }),
+      'customer@example.com',
+    ),
+    (error) => error instanceof FirebaseTokenError && /email terverifikasi/.test(error.message),
   );
 });
 

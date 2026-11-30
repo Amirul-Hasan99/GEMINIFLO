@@ -54,6 +54,19 @@ export async function firebaseClaims(rawToken: string) {
   return claims;
 }
 
+export async function verifiedRegistrationClaims(rawToken: string, email: string) {
+  const claims = await firebaseClaims(rawToken);
+  if (
+    claims.email_verified !== true ||
+    String(claims.email).toLowerCase() !== email.trim().toLowerCase()
+  ) {
+    throw new FirebaseTokenError(
+      'Email yang diverifikasi tidak cocok dengan email pendaftaran.',
+    );
+  }
+  return claims;
+}
+
 let certificateCache: { expiresAt: number; values: Record<string, string> } | undefined;
 async function firebaseSigningCertificates() {
   if (certificateCache && certificateCache.expiresAt > Date.now()) return certificateCache.values;

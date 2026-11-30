@@ -48,6 +48,7 @@ class AuthRemoteDataSource {
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,
+    required String firebaseIdToken,
     required String password,
     required String passwordConfirmation,
     String? username,
@@ -60,6 +61,7 @@ class AuthRemoteDataSource {
         'name': name,
         'username': username,
         'email': email,
+        'firebase_id_token': firebaseIdToken,
         'password': password,
         'password_confirmation': passwordConfirmation,
         'phone': phone,

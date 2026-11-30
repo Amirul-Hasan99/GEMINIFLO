@@ -11,12 +11,14 @@ class GoogleSignInWebButton extends StatefulWidget {
     required this.enabled,
     required this.onIdToken,
     required this.onError,
+    this.isSignUp = false,
     super.key,
   });
 
   final bool enabled;
   final ValueChanged<String> onIdToken;
   final ValueChanged<Object> onError;
+  final bool isSignUp;
 
   @override
   State<GoogleSignInWebButton> createState() => _GoogleSignInWebButtonState();
@@ -108,7 +110,9 @@ class _GoogleSignInWebButtonState extends State<GoogleSignInWebButton> {
               type: google_web.GSIButtonType.standard,
               theme: google_web.GSIButtonTheme.outline,
               size: google_web.GSIButtonSize.large,
-              text: google_web.GSIButtonText.signinWith,
+              text: widget.isSignUp
+                  ? google_web.GSIButtonText.signupWith
+                  : google_web.GSIButtonText.signinWith,
               shape: google_web.GSIButtonShape.rectangular,
               logoAlignment: google_web.GSIButtonLogoAlignment.left,
               minimumWidth: 280,
