@@ -30,6 +30,7 @@ class ApiConstants {
   static String productReviews(String id) => '/products/$id/reviews';
   static String bookingReview(String id) => '/bookings/$id/review';
   static const String adminReviews = '/admin/reviews';
+  static String adminReviewDelete(String id) => '/admin/reviews/$id';
   static String adminBookingReturn(String id) => '/admin/bookings/$id/return';
   static const String categories = '/categories';
 

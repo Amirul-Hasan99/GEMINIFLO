@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Pool } from '@neondatabase/serverless';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { bookingReview, catalogProducts, changeBookingStatus, createBooking, expirePendingBookings, FirebaseTokenError, firebaseLogin, listReviews, markBookingReturned, productAvailability, verifiedRegistrationClaims } from './feature-routes.js';
+import { bookingReview, catalogProducts, changeBookingStatus, createBooking, deleteReview, expirePendingBookings, FirebaseTokenError, firebaseLogin, listReviews, markBookingReturned, productAvailability, verifiedRegistrationClaims } from './feature-routes.js';
 
 const g = globalThis as typeof globalThis & { geminiPool?: Pool };
 const db = () => {
@@ -108,9 +108,20 @@ async function notify(userId: string, title: string, message: string, type: stri
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = req.headers.origin;
+  const allowedOrigins = new Set([
+    'https://geminiflo-web.vercel.app',
+    'https://geminiflo-web-herewithsans-project.vercel.app',
+    'http://localhost:7357',
+    'http://127.0.0.1:7357',
+  ]);
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   const rewrittenPath = req.query.__path;
   const pathText = Array.isArray(rewrittenPath)
@@ -133,6 +144,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (root === 'products' && method === 'GET' && !b) return await catalogProducts(req, res, sql, false, a);
     if (root === 'admin' && a === 'products' && method === 'GET') { const au = await admin(req, res); if (!au) return; return await catalogProducts(req, res, sql, true, b); }
     if (root === 'admin' && a === 'reviews' && method === 'GET') { const au = await admin(req, res); if (!au) return; await ensureReviewSchema(); return await listReviews(req, res, sql); }
+    if (root === 'admin' && a === 'reviews' && b && method === 'DELETE') { const au = await admin(req, res); if (!au) return; await ensureReviewSchema(); const deleted = await deleteReview(sql, b); return deleted ? ok(res, null, 200, 'Ulasan dihapus dan rating produk diperbarui.') : fail(res, 404, 'Ulasan tidak ditemukan.'); }
     if (root === 'admin' && a === 'bookings' && b && c === 'return' && method === 'POST') { const au = await admin(req, res); if (!au) return; return await markBookingReturned(res, sql, b); }
     if (root === 'admin' && a === 'bookings' && b && c === 'status' && method === 'PUT') { const au = await admin(req, res); if (!au) return; const status = val(body(req), 'status'); if (!['pending_payment','confirmed','processing','ready','completed','cancelled','expired'].includes(status)) return fail(res, 400, 'Status booking tidak valid.'); const changed = await changeBookingStatus(sql, b, status); return changed ? ok(res, { booking: bookingJson((await sql.query(`${bookingSelect} WHERE b.id=$1`, [b])).rows[0]) }) : fail(res, 404, 'Booking tidak ditemukan.'); }
     if (root === 'bookings' && b === 'review' && (method === 'POST' || method === 'GET')) { const u = await auth(req); if (!u) return fail(res, 401, 'Sesi masuk tidak valid.'); await ensureReviewSchema(); return await bookingReview(req, res, sql, a ?? '', u); }

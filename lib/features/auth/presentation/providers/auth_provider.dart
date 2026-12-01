@@ -70,7 +70,7 @@ class AuthNotifier extends Notifier<AuthState> {
   @override
   AuthState build() {
     Future.microtask(() => checkAuthStatus());
-    return const AuthState();
+    return const AuthState(isLoading: true);
   }
 
   AuthRepository get _repository => ref.read(authRepositoryProvider);
@@ -86,10 +86,10 @@ class AuthNotifier extends Notifier<AuthState> {
           isLoading: false,
         );
       } else {
-        state = state.copyWith(isAuthenticated: false, isLoading: false);
+        state = const AuthState(isAuthenticated: false);
       }
     } catch (e) {
-      state = state.copyWith(isAuthenticated: false, isLoading: false);
+      state = const AuthState(isAuthenticated: false);
     }
   }
 

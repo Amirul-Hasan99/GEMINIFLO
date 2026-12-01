@@ -122,8 +122,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final isAdmin = authState.isAdmin;
       final location = state.matchedLocation;
 
-      // While loading, stay on splash
-      if (isLoading && location == RouteNames.splash) return null;
+      if (isLoading) {
+        if (location == RouteNames.splash) return null;
+        return Uri(
+          path: RouteNames.splash,
+          queryParameters: {'returnTo': state.uri.toString()},
+        ).toString();
+      }
 
       final publicRoutes = [
         RouteNames.splash,

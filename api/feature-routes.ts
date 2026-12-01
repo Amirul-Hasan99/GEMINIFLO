@@ -176,6 +176,38 @@ export async function listReviews(req: any, res: any, sql: any, productId?: stri
   return res.status(200).json({ success: true, data: { reviews: result.rows } });
 }
 
+export async function deleteReview(sql: any, reviewId: string) {
+  const client = await sql.connect();
+  try {
+    await client.query('BEGIN');
+    const removed = await client.query(
+      'DELETE FROM reviews WHERE id=$1 RETURNING product_id',
+      [reviewId],
+    );
+    if (!removed.rows[0]) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const productId = removed.rows[0].product_id;
+    if (productId) {
+      await client.query(
+        `UPDATE products
+         SET rating=COALESCE((SELECT AVG(rating)::numeric(3,2) FROM reviews WHERE product_id=$1),5),
+             review_count=(SELECT COUNT(*)::int FROM reviews WHERE product_id=$1)
+         WHERE id=$1`,
+        [productId],
+      );
+    }
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* transaction may already be closed */ }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function markBookingReturned(res: any, sql: any, bookingId: string) {
   const result = await sql.query(`UPDATE bookings SET returned_at=NOW(),booking_status='completed' WHERE id=$1 AND booking_status IN ('ready','completed') AND returned_at IS NULL RETURNING id,booking_code,user_id`, [bookingId]);
   if (!result.rows[0]) return res.status(409).json({ success: false, message: 'Booking harus siap atau selesai dan belum pernah dikembalikan.' });

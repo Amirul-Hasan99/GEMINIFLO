@@ -1,4 +1,5 @@
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
@@ -95,6 +96,11 @@ class AuthRepositoryImpl implements AuthRepository {
     if (await secureStorage.getToken() == null) return null;
     try {
       return await remoteDataSource.getProfile();
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await secureStorage.clearAuthData();
+      }
+      return null;
     } catch (_) {
       return null;
     }

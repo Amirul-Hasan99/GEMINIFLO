@@ -16,6 +16,10 @@ class ReviewDataSource {
     return _parseRows(response.data);
   }
 
+  Future<void> deleteAdminReview(String reviewId) async {
+    await _client.delete(ApiConstants.adminReviewDelete(reviewId));
+  }
+
   Future<Map<String, dynamic>?> getBookingReview(String bookingId) async {
     final response = await _client.get(ApiConstants.bookingReview(bookingId));
     final data = response.data['data'];

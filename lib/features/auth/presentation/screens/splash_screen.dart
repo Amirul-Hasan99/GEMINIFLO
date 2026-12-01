@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_logo.dart';
@@ -18,6 +19,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
+  bool _didNavigate = false;
 
   @override
   void initState() {
@@ -26,28 +28,45 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     );
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
-    );
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
+    _fadeAnimation = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
+    _scaleAnimation = Tween<double>(
+      begin: 0.8,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
     _controller.forward();
-    _navigate();
+    ref.listenManual<AuthState>(authStateProvider, (previous, next) {
+      if (!next.isLoading) _navigate();
+    }, fireImmediately: true);
   }
 
   Future<void> _navigate() async {
-    await Future.delayed(const Duration(milliseconds: 2500));
+    if (_didNavigate) return;
+    _didNavigate = true;
+    await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
     final auth = ref.read(authStateProvider);
     if (auth.isAuthenticated && auth.user != null) {
+      final returnTo = GoRouterState.of(context)
+          .uri
+          .queryParameters['returnTo'];
+      final target = Uri.tryParse(returnTo ?? '');
+      if (target != null &&
+          target.path.startsWith('/') &&
+          !target.path.startsWith('//') &&
+          !(target.path.startsWith('/admin') && !auth.isAdmin)) {
+        context.go(target.toString());
+        return;
+      }
       if (auth.isAdmin) {
         context.go(RouteNames.adminDashboard);
       } else {
         context.go(RouteNames.home);
       }
     } else {
-      context.go(RouteNames.onboarding);
+      context.go(RouteNames.login);
     }
   }
 
