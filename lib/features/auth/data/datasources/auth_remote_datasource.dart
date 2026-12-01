@@ -85,6 +85,13 @@ class AuthRemoteDataSource {
     await _apiClient.post(ApiConstants.logout);
   }
 
+  Future<void> deleteAccount() async {
+    await _apiClient.delete(
+      '/account',
+      data: {'confirmation': 'DELETE_MY_ACCOUNT'},
+    );
+  }
+
   Future<void> forgotPassword(String email) async {
     await _apiClient.post(ApiConstants.forgotPassword, data: {'email': email});
   }

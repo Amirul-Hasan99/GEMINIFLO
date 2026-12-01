@@ -14,6 +14,7 @@ abstract class AuthRepository {
     String? avatar,
   });
   Future<void> logout();
+  Future<void> deleteAccount();
   Future<void> forgotPassword(String email);
   Future<void> resetPassword({
     required String email,

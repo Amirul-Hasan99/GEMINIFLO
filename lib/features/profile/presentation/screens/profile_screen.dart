@@ -191,6 +191,15 @@ class ProfileScreen extends ConsumerWidget {
                   color: AppColors.statusError,
                 ),
               ),
+              TextButton.icon(
+                onPressed: () => _deleteAccount(context, ref),
+                icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                label: const Text('Hapus akun permanen'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.statusError,
+                  minimumSize: const Size.fromHeight(42),
+                ),
+              ),
             ],
           ),
         ),
@@ -236,6 +245,83 @@ class ProfileScreen extends ConsumerWidget {
     if (confirmed == true) {
       await ref.read(authStateProvider.notifier).logout();
     }
+  }
+
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final confirmationController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Hapus akun secara permanen?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Profil, riwayat booking, pembayaran, ulasan, alamat, '
+                'favorit, dan notifikasi Geminiflo akan dihapus. Tindakan '
+                'ini tidak dapat dibatalkan. Anda dapat mendaftar kembali '
+                'dengan email yang sama; akun Geminiflo akan dimulai dari awal.',
+              ),
+              const SizedBox(height: 16),
+              const Text('Ketik HAPUS AKUN untuk melanjutkan.'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: confirmationController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Konfirmasi penghapusan',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (_) => setDialogState(() {}),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: confirmationController.text == 'HAPUS AKUN'
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.statusError,
+              ),
+              child: const Text('Hapus akun'),
+            ),
+          ],
+        ),
+      ),
+    );
+    confirmationController.dispose();
+    if (confirmed != true || !context.mounted) return;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    final deleted = await ref.read(authStateProvider.notifier).deleteAccount();
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    if (deleted) {
+      context.go(RouteNames.login);
+      return;
+    }
+
+    final error = ref.read(authStateProvider).errorMessage;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Akun belum berhasil dihapus. Silakan coba lagi.'),
+        backgroundColor: AppColors.statusError,
+      ),
+    );
   }
 }
 

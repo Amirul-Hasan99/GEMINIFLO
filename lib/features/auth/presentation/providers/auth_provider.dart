@@ -191,6 +191,21 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  Future<bool> deleteAccount() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      await _repository.deleteAccount();
+      try {
+        await GoogleAuthService.instance.signOut();
+      } catch (_) {}
+      state = const AuthState(isAuthenticated: false);
+      return true;
+    } catch (error) {
+      state = state.copyWith(isLoading: false, errorMessage: error.toString());
+      return false;
+    }
+  }
+
   Future<bool> forgotPassword(String email) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {

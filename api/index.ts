@@ -158,6 +158,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const u=await auth(req);
+    if (root==='account' && method==='DELETE') {
+      if (!u) return fail(res,401,'Sesi masuk tidak valid. Silakan masuk kembali.');
+      if (u.role !== 'user') return fail(res,403,'Penghapusan mandiri hanya tersedia untuk akun pelanggan.');
+      if (val(body(req),'confirmation') !== 'DELETE_MY_ACCOUNT') return fail(res,400,'Konfirmasi penghapusan akun tidak valid.');
+      const client = await sql.connect();
+      try {
+        await client.query('BEGIN');
+        const removedReviews = await client.query(`DELETE FROM reviews WHERE user_id=$1 OR booking_id IN (SELECT id FROM bookings WHERE user_id=$1) RETURNING product_id`,[u.id]);
+        const affectedProducts = [...new Set(removedReviews.rows.map((review: any) => review.product_id).filter(Boolean))];
+        for (const productId of affectedProducts) {
+          await client.query(`UPDATE products SET rating=COALESCE((SELECT AVG(rating)::numeric(3,2) FROM reviews WHERE product_id=$1),5),review_count=(SELECT COUNT(*)::int FROM reviews WHERE product_id=$1) WHERE id=$1`,[productId]);
+        }
+        await client.query(`DELETE FROM payments WHERE user_id=$1 OR booking_id IN (SELECT id FROM bookings WHERE user_id=$1)`,[u.id]);
+        await client.query(`DELETE FROM notifications WHERE user_id=$1`,[u.id]);
+        await client.query(`DELETE FROM favorites WHERE user_id=$1`,[u.id]);
+        await client.query(`DELETE FROM addresses WHERE user_id=$1`,[u.id]);
+        await client.query(`DELETE FROM password_reset_tokens WHERE user_id=$1`,[u.id]);
+        await client.query(`DELETE FROM bookings WHERE user_id=$1`,[u.id]);
+        await client.query(`DELETE FROM auth_sessions WHERE user_id=$1`,[u.id]);
+        await client.query(`DELETE FROM users WHERE id=$1 AND role='user'`,[u.id]);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+      return ok(res,null,200,'Akun dan seluruh data Geminiflo berhasil dihapus.');
+    }
     if (root==='profile') { if(!u)return fail(res,401,'Sesi masuk tidak valid.'); if(a==='change-password'&&method==='POST'){const d=body(req),cur=val(d,'current_password'),next=val(d,'password');const {rows}=await sql.query(`SELECT password_salt,password_hash FROM users WHERE id=$1`,[u.id]);if(next.length<8||next!==val(d,'password_confirmation'))return fail(res,400,'Kata sandi baru minimal 8 karakter dan konfirmasinya harus sama.');const actual=Buffer.from(passwordHash(cur,rows[0].password_salt)),expected=Buffer.from(rows[0].password_hash);if(actual.length!==expected.length||!timingSafeEqual(actual as any,expected as any))return fail(res,401,'Kata sandi lama tidak sesuai.');const salt=token();await sql.query(`UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHash(next,salt),u.id]);return ok(res,null);} if(method==='GET')return ok(res,userJson(u));if(method==='PUT'){const d=body(req);const {rows}=await sql.query(`UPDATE users SET name=$1,phone=$2,avatar_url=COALESCE($3,avatar_url) WHERE id=$4 RETURNING id,name,username,email,phone,role,avatar_url`,[d.name??u.name,d.phone??u.phone,d.avatar??null,u.id]);return ok(res,userJson(rows[0]),200,'Profil diperbarui.');}return fail(res,405,'Metode profil tidak didukung.'); }
 
     if (root==='addresses') { if(!u)return fail(res,401,'Sesi masuk tidak valid.'); if(method==='GET'&&!a){const {rows}=await sql.query(`SELECT * FROM addresses WHERE user_id=$1 ORDER BY is_primary DESC,created_at DESC`,[u.id]);return ok(res,{addresses:rows.map(addressJson)});}if(method==='PUT'&&b==='primary'&&a){const {rows}=await sql.query(`UPDATE addresses SET is_primary=(id=$1) WHERE user_id=$2 RETURNING id,is_primary`,[a,u.id]);return rows.length?ok(res,null):fail(res,404,'Alamat tidak ditemukan.');} if(method==='POST'||method==='PUT'){const d=body(req),aid=a??val(d,'id',id('ADR'));const values=[aid,u.id,val(d,'label','Rumah'),val(d,'recipient_name',u.name),val(d,'phone',u.phone),val(d,'address_line'),val(d,'city'),val(d,'postal_code')||null,d.is_primary===true];if(!values[4]||!values[5])return fail(res,400,'Telepon dan alamat wajib diisi.');if(values[8])await sql.query(`UPDATE addresses SET is_primary=false WHERE user_id=$1`,[u.id]);const q=method==='POST'?`INSERT INTO addresses(id,user_id,label,recipient_name,phone,address_line,city,postal_code,is_primary) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`:`UPDATE addresses SET label=$3,recipient_name=$4,phone=$5,address_line=$6,city=$7,postal_code=$8,is_primary=$9 WHERE id=$1 AND user_id=$2 RETURNING *`;const {rows}=await sql.query(q,values);return rows[0]?ok(res,addressJson(rows[0]),method==='POST'?201:200):fail(res,404,'Alamat tidak ditemukan.');} if(method==='DELETE'&&a){const x=await sql.query(`DELETE FROM addresses WHERE id=$1 AND user_id=$2`,[a,u.id]);return x.rowCount?ok(res,null):fail(res,404,'Alamat tidak ditemukan.');}return fail(res,405,'Metode alamat tidak didukung.'); }

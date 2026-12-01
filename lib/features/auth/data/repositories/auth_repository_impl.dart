@@ -68,6 +68,12 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    await remoteDataSource.deleteAccount();
+    await secureStorage.clearAuthData();
+  }
+
+  @override
   Future<void> forgotPassword(String email) =>
       remoteDataSource.forgotPassword(email);
 
