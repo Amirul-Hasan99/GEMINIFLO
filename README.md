@@ -7,7 +7,7 @@ GEMINIFLO_ adalah aplikasi mobile Flutter terintegrasi untuk pemesanan, persewaa
 
 ## 🔐 Akun dan data
 
-Akun pelanggan dibuat melalui formulir pendaftaran dan disimpan di Neon. Satu-satunya akun admin adalah `geminiflo@admin.com` dengan kata sandi `admin000`. Backend menyinkronkan kredensial ini ke Neon saat mulai. Email admin lain tidak dipromosikan. Backend menghapus akun contoh lama `geminiflo@user.com`, `user@geminiflo.com`, dan `admin@geminiflo.com` saat migrasi.
+Akun pelanggan dibuat melalui formulir pendaftaran dan disimpan di Neon. Satu-satunya akun admin memakai email `geminiflo@admin.com`; login memerlukan kata sandi yang tersimpan sebagai hash di Neon. Kata sandi admin harus disetel melalui variabel lingkungan `ADMIN_PASSWORD` (minimal 12 karakter) saat menjalankan bootstrap atau backend Dart lokal. Jangan simpan kata sandi di repository. Google Sign-In ditolak untuk akun admin, dan rute admin memeriksa sesi serta role di backend. Backend menghapus akun contoh lama `geminiflo@user.com`, `user@geminiflo.com`, dan `admin@geminiflo.com` saat migrasi.
 
 Booking pelanggan disimpan ke Neon dengan user ID dari sesi login. Panel admin menampilkan data kontak akun dan detail acara dari booking tersebut.
 

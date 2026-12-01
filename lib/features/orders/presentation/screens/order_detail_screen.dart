@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../booking/domain/entities/booking.dart';
 import '../../../booking/presentation/providers/booking_provider.dart';
 import '../../../reviews/presentation/providers/review_provider.dart';
+import '../../../reviews/presentation/widgets/booking_review_action.dart';
 
 class OrderDetailScreen extends ConsumerWidget {
   final String orderId;
@@ -167,9 +168,10 @@ class OrderDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xl),
 
             if (booking.status == BookingStatus.completed)
-              _BookingReviewEntry(
+              BookingReviewAction(
                 bookingId: booking.id,
                 productId: booking.productId,
+                productName: booking.productName,
               ),
 
             if (booking.status == BookingStatus.confirmed ||
@@ -271,16 +273,16 @@ class OrderDetailScreen extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Selesaikan booking?'),
         content: const Text(
-          'Pastikan acara sudah selesai dan papan bunga siap dikembalikan. Admin akan diberi tahu dan produk dapat dipesan kembali.',
+          'Apakah Anda yakin ingin menyelesaikan booking ini? Pastikan acara sudah selesai dan papan bunga siap dikembalikan. Admin akan diberi tahu dan produk dapat dipesan kembali.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Kembali'),
+            child: const Text('Batal'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Selesaikan'),
+            child: const Text('Ya, Selesaikan'),
           ),
         ],
       ),
@@ -356,116 +358,6 @@ class OrderDetailScreen extends ConsumerWidget {
         return Icons.cancel_outlined;
       case BookingStatus.expired:
         return Icons.timer_off_outlined;
-    }
-  }
-}
-
-class _BookingReviewEntry extends ConsumerWidget {
-  const _BookingReviewEntry({required this.bookingId, required this.productId});
-  final String bookingId;
-  final String productId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final review = ref.watch(bookingReviewProvider(bookingId));
-    return review.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (existing) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-        child: existing != null
-            ? const Text(
-                'Terima kasih, ulasan Anda sudah tersimpan.',
-                style: TextStyle(
-                  color: AppColors.statusSuccess,
-                  fontWeight: FontWeight.w600,
-                ),
-              )
-            : AppButton(
-                text: 'Beri Rating dan Ulasan',
-                type: ButtonType.outlined,
-                icon: const Icon(Icons.star_outline, size: 18),
-                onPressed: () => _showReviewDialog(context, ref),
-                width: double.infinity,
-              ),
-      ),
-    );
-  }
-
-  Future<void> _showReviewDialog(BuildContext context, WidgetRef ref) async {
-    var rating = 5;
-    final comment = TextEditingController();
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Bagaimana pengalaman Anda?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  5,
-                  (index) => IconButton(
-                    onPressed: () => setDialogState(() => rating = index + 1),
-                    icon: Icon(
-                      index < rating ? Icons.star : Icons.star_border,
-                      color: const Color(0xFFB7791F),
-                    ),
-                  ),
-                ),
-              ),
-              TextField(
-                controller: comment,
-                maxLines: 4,
-                maxLength: 2000,
-                decoration: const InputDecoration(
-                  labelText: 'Ulasan (opsional)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Kirim'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (saved != true) {
-      comment.dispose();
-      return;
-    }
-    try {
-      await ref
-          .read(reviewDataSourceProvider)
-          .submit(
-            bookingId: bookingId,
-            rating: rating,
-            comment: comment.text.trim(),
-          );
-      ref.invalidate(bookingReviewProvider(bookingId));
-      ref.invalidate(productReviewsProvider(productId));
-      ref.invalidate(adminReviewsProvider);
-      if (context.mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Terima kasih atas ulasan Anda.')),
-        );
-    } catch (error) {
-      if (context.mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Ulasan gagal dikirim: $error')));
-    } finally {
-      comment.dispose();
     }
   }
 }

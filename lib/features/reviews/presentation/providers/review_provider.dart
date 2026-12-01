@@ -13,7 +13,7 @@ final productReviewsProvider = FutureProvider.family<List<Review>, String>(
       ref.watch(reviewDataSourceProvider).getProductReviews(productId),
 );
 
-final adminReviewsProvider = FutureProvider<List<Review>>(
+final adminReviewsProvider = FutureProvider.autoDispose<List<Review>>(
   (ref) => ref.watch(reviewDataSourceProvider).getAdminReviews(),
 );
 

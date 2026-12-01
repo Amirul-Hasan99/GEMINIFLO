@@ -12,6 +12,7 @@ import '../../../../core/widgets/empty_widget.dart';
 import '../../../../core/widgets/loading_widget.dart';
 import '../../../booking/domain/entities/booking.dart';
 import '../../../booking/presentation/providers/booking_provider.dart';
+import '../../../reviews/presentation/widgets/booking_review_action.dart';
 
 class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
@@ -339,6 +340,14 @@ class _OrderCard extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  if (booking.status == BookingStatus.completed) ...[
+                    const SizedBox(height: 8),
+                    BookingReviewAction(
+                      bookingId: booking.id,
+                      productId: booking.productId,
+                      productName: booking.productName,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -354,16 +363,16 @@ class _OrderCard extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Selesaikan booking?'),
         content: const Text(
-          'Konfirmasi bahwa acara selesai dan papan bunga sudah siap dikembalikan. Admin akan diberi tahu, lalu produk dapat dipesan kembali.',
+          'Apakah Anda yakin ingin menyelesaikan booking ini? Pastikan acara sudah selesai dan papan bunga siap dikembalikan. Admin akan diberi tahu dan produk dapat dipesan kembali.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Kembali'),
+            child: const Text('Batal'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Selesai Booking'),
+            child: const Text('Ya, Selesaikan'),
           ),
         ],
       ),

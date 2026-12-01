@@ -23,13 +23,13 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _usernameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _rememberMe = false;
 
   @override
   void dispose() {
-    _usernameCtrl.dispose();
+    _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
@@ -38,7 +38,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     final notifier = ref.read(authStateProvider.notifier);
     final success = await notifier.login(
-      email: _usernameCtrl.text.trim(),
+      email: _emailCtrl.text.trim(),
       password: _passwordCtrl.text,
     );
     if (!mounted) return;
@@ -190,15 +190,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AuthFormField(
-                        label: 'Username / Email',
-                        hint: 'masukkan username atau email',
-                        controller: _usernameCtrl,
-                        keyboardType: TextInputType.text,
-                        prefixIcon: Icons.person_outline,
+                        label: 'Email',
+                        hint: 'masukkan email terdaftar',
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        prefixIcon: Icons.email_outlined,
                         textInputAction: TextInputAction.next,
                         validator: (v) {
-                          if (v == null || v.trim().isEmpty) {
-                            return 'Username atau email wajib diisi';
+                          final email = v?.trim() ?? '';
+                          if (email.isEmpty) {
+                            return 'Email wajib diisi';
+                          }
+                          if (!RegExp(
+                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                          ).hasMatch(email)) {
+                            return 'Masukkan format email yang valid';
                           }
                           return null;
                         },

@@ -636,17 +636,25 @@ Future<void> _auth(HttpRequest request, Pool pool, String action) async {
 
   final identifier = _requiredString(body, 'email').toLowerCase();
   final password = _requiredString(body, 'password');
+  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(identifier)) {
+    await _apiFailure(
+      request,
+      HttpStatus.badRequest,
+      'Masukkan email dan kata sandi yang valid.',
+    );
+    return;
+  }
   final rows = await pool.execute(
     Sql.named('''SELECT id, name, username, email, phone, role, avatar_url,
         password_salt, password_hash FROM users
-        WHERE LOWER(email) = @identifier OR LOWER(username) = @identifier'''),
+        WHERE LOWER(email) = @identifier'''),
     parameters: {'identifier': identifier},
   );
   if (rows.isEmpty) {
     await _apiFailure(
       request,
       HttpStatus.unauthorized,
-      'Username/email atau kata sandi salah.',
+      'Email atau kata sandi salah.',
     );
     return;
   }
@@ -659,7 +667,16 @@ Future<void> _auth(HttpRequest request, Pool pool, String action) async {
     await _apiFailure(
       request,
       HttpStatus.unauthorized,
-      'Username/email atau kata sandi salah.',
+      'Email atau kata sandi salah.',
+    );
+    return;
+  }
+  if (values['role'] == 'admin' &&
+      '${values['email']}'.toLowerCase() != 'geminiflo@admin.com') {
+    await _apiFailure(
+      request,
+      HttpStatus.forbidden,
+      'Akun admin hanya dapat masuk menggunakan email admin resmi.',
     );
     return;
   }
@@ -679,7 +696,7 @@ Future<void> _respondAuthSuccess(
     parameters: {
       'hash': sha256.convert(utf8.encode(token)).toString(),
       'user_id': user['id'],
-      'expires': DateTime.now().toUtc().add(const Duration(days: 30)),
+      'expires': DateTime.now().toUtc().add(const Duration(days: 7)),
     },
   );
   await _respond(request, HttpStatus.ok, {
@@ -944,22 +961,30 @@ Future<void> _seedAdminFromEnvironment(Pool pool) async {
     );
   }
   const email = 'geminiflo@admin.com';
-  const password = 'admin000';
+  final password = Platform.environment['ADMIN_PASSWORD'];
+  if (password == null || password.length < 12) {
+    throw StateError('ADMIN_PASSWORD wajib diatur dengan minimal 12 karakter.');
+  }
   final existing = await pool.execute(
     Sql.named('SELECT id FROM users WHERE LOWER(email) = @email'),
     parameters: {'email': email},
   );
   if (existing.isNotEmpty) {
     final salt = _randomToken();
+    final adminId = existing.first.toColumnMap()['id'];
     await pool.execute(
       Sql.named(
         "UPDATE users SET role = 'admin', password_salt = @salt, password_hash = @hash WHERE id = @id",
       ),
       parameters: {
-        'id': existing.first.toColumnMap()['id'],
+        'id': adminId,
         'salt': salt,
         'hash': _passwordHash(password, salt),
       },
+    );
+    await pool.execute(
+      Sql.named('DELETE FROM auth_sessions WHERE user_id = @id'),
+      parameters: {'id': adminId},
     );
     return;
   }

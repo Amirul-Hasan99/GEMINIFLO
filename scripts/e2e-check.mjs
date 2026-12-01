@@ -3,6 +3,8 @@ const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const email = `e2e-${tag}@example.com`;
 const password = `E2e-${tag}-Password`;
 const created = { userId: null, productId: `E2E-${tag}`, paymentMethodId: null, bookingIds: [] };
+const adminPassword = process.env.ADMIN_PASSWORD;
+if (!adminPassword) throw new Error('ADMIN_PASSWORD wajib diatur untuk menjalankan E2E production.');
 let adminToken;
 let userToken;
 let checks = 0;
@@ -43,7 +45,7 @@ async function cleanup() {
 }
 
 try {
-  const adminLogin = await request('POST', '/login', null, { email: 'geminiflo@admin.com', password: 'admin000' });
+  const adminLogin = await request('POST', '/login', null, { email: 'geminiflo@admin.com', password: adminPassword });
   adminToken = adminLogin.data.token;
   assert(adminLogin.data.user.email === 'geminiflo@admin.com' && adminLogin.data.user.role === 'admin', 'Akun admin tidak terautentikasi dengan benar.');
 

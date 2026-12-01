@@ -83,6 +83,9 @@ export async function firebaseLogin(req: any, res: any, sql: any) {
   if (!rawToken) return res.status(400).json({ success: false, message: 'Token Google wajib dikirim.' });
   const claims = await firebaseClaims(rawToken);
   const email = String(claims.email).toLowerCase();
+  if (email === 'geminiflo@admin.com') {
+    return res.status(403).json({ success: false, message: 'Akun admin hanya dapat masuk menggunakan email dan kata sandi admin.' });
+  }
   let supportsGoogleUid = true;
   let existing;
   try {
@@ -113,7 +116,7 @@ export async function firebaseLogin(req: any, res: any, sql: any) {
   }
   const session = sessionToken();
   const hash = createHash('sha256').update(session).digest('hex');
-  await sql.query('INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL \'30 days\')', [hash, user.id]);
+  await sql.query('INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL \'7 days\')', [hash, user.id]);
   return res.status(200).json({ success: true, message: 'Berhasil masuk.', data: { user: { id: user.id, name: user.name, username: user.username, email: user.email, phone: user.phone, role: user.role, avatar: user.avatar_url }, token: session } });
 }
 
@@ -157,7 +160,11 @@ export async function bookingReview(req: any, res: any, sql: any, bookingId: str
   if (!Number.isInteger(rating) || rating < 1 || rating > 5 || comment.length > 2000) return res.status(400).json({ success: false, message: 'Rating harus 1-5 dan ulasan maksimal 2000 karakter.' });
   const id = `REV-${randomUUID()}`;
   const inserted = await sql.query('INSERT INTO reviews(id,booking_id,product_id,user_id,rating,comment) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(booking_id) DO NOTHING RETURNING id,booking_id,product_id,user_id,rating,comment,created_at', [id, bookingId, booking.rows[0].product_id, user.id, rating, comment]);
-  if (!inserted.rows[0]) return res.status(409).json({ success: false, message: 'Booking ini sudah memiliki ulasan.' });
+  if (!inserted.rows[0]) {
+    const existing = await sql.query('SELECT id,booking_id,product_id,rating,comment,created_at FROM reviews WHERE booking_id=$1 AND user_id=$2', [bookingId, user.id]);
+    if (existing.rows[0]) return res.status(200).json({ success: true, message: 'Ulasan booking ini sudah tersimpan.', data: { review: existing.rows[0] } });
+    return res.status(409).json({ success: false, message: 'Ulasan booking tidak dapat disimpan.' });
+  }
   await sql.query('UPDATE products SET rating=(SELECT AVG(rating)::numeric(3,2) FROM reviews WHERE product_id=$1), review_count=(SELECT COUNT(*)::int FROM reviews WHERE product_id=$1) WHERE id=$1', [booking.rows[0].product_id]);
   return res.status(201).json({ success: true, data: { review: inserted.rows[0] } });
 }

@@ -2,6 +2,10 @@ import { Pool } from '@neondatabase/serverless';
 import { createHmac, randomBytes } from 'node:crypto';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL belum diatur.');
+const adminPassword = process.env.ADMIN_PASSWORD;
+if (!adminPassword || adminPassword.length < 12) {
+  throw new Error('ADMIN_PASSWORD wajib diatur dengan minimal 12 karakter sebelum bootstrap.');
+}
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const id = (prefix) => `${prefix}-${randomBytes(32).toString('base64url').slice(0, 20)}`;
 const hashPassword = (password, salt) => {
@@ -68,9 +72,11 @@ try {
   }
   await pool.query(`DELETE FROM users WHERE LOWER(email) IN ('geminiflo@user.com','user@geminiflo.com','admin@geminiflo.com')`);
   await pool.query(`UPDATE users SET role='user' WHERE role='admin' AND LOWER(email)<>'geminiflo@admin.com'`);
-  const salt=randomBytes(32).toString('base64url'),passwordHashValue=hashPassword('admin000',salt);
+  const salt=randomBytes(32).toString('base64url'),passwordHashValue=hashPassword(adminPassword,salt);
   const existing=(await pool.query(`SELECT id FROM users WHERE LOWER(email)='geminiflo@admin.com'`)).rows[0];
-  if(existing) await pool.query(`UPDATE users SET role='admin',password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHashValue,existing.id]);
-  else await pool.query(`INSERT INTO users(id,name,username,email,role,password_salt,password_hash) VALUES($1,'Admin GEMINIFLO','geminiflo.admin','geminiflo@admin.com','admin',$2,$3)`,[id('ADM'),salt,passwordHashValue]);
+  if(existing) {
+    await pool.query(`UPDATE users SET role='admin',password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHashValue,existing.id]);
+    await pool.query(`DELETE FROM auth_sessions WHERE user_id=$1`,[existing.id]);
+  } else await pool.query(`INSERT INTO users(id,name,username,email,role,password_salt,password_hash) VALUES($1,'Admin GEMINIFLO','geminiflo.admin','geminiflo@admin.com','admin',$2,$3)`,[id('ADM'),salt,passwordHashValue]);
   console.log('Neon schema siap; katalog dan akun admin GEMINIFLO disinkronkan.');
 } finally { await pool.end(); }

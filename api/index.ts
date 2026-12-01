@@ -23,6 +23,38 @@ const ensureBookingAvailabilitySchema = () => {
     });
   return bookingAvailabilitySchema;
 };
+let reviewSchema: Promise<void> | undefined;
+const ensureReviewSchema = () => {
+  reviewSchema ??= (async () => {
+    await db().query(`CREATE TABLE IF NOT EXISTS reviews (
+      id VARCHAR(50) PRIMARY KEY,
+      booking_id VARCHAR(50) REFERENCES bookings(id) ON DELETE CASCADE,
+      product_id VARCHAR(50) REFERENCES products(id) ON DELETE CASCADE,
+      user_id VARCHAR(50) REFERENCES users(id) ON DELETE CASCADE,
+      rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+      comment TEXT,
+      admin_response TEXT,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`);
+    await db().query(`ALTER TABLE reviews ADD COLUMN IF NOT EXISTS admin_response TEXT`);
+    await db().query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_booking_unique ON reviews(booking_id)`);
+  })().catch((error) => {
+    reviewSchema = undefined;
+    throw error;
+  });
+  return reviewSchema;
+};
+let authSessionPolicy: Promise<void> | undefined;
+const ensureAuthSessionPolicy = () => {
+  authSessionPolicy ??= db().query(`UPDATE auth_sessions
+    SET expires_at=created_at+INTERVAL '7 days'
+    WHERE expires_at>created_at+INTERVAL '7 days'
+      AND created_at+INTERVAL '7 days'<=NOW()`).then(() => undefined).catch((error) => {
+    authSessionPolicy = undefined;
+    throw error;
+  });
+  return authSessionPolicy;
+};
 const token = () => randomBytes(32).toString('base64url');
 const hashToken = (value: string) => createHash('sha256').update(value).digest('hex');
 function passwordHash(password: string, salt: string) {
@@ -68,7 +100,7 @@ async function admin(req: VercelRequest, res: VercelResponse) {
 }
 async function createSession(res: VercelResponse, u: any, status = 200) {
   const session = token();
-  await db().query(`INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')`, [hashToken(session), u.id]);
+  await db().query(`INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')`, [hashToken(session), u.id]);
   return ok(res, { user: userJson(u), token: session }, status, 'Berhasil masuk.');
 }
 async function notify(userId: string, title: string, message: string, type: string, bookingId?: string, bookingCode?: string) {
@@ -92,17 +124,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const sql = db();
     await ensureBookingAvailabilitySchema();
+    await ensureAuthSessionPolicy();
     await expirePendingBookings(sql);
     if (root === 'health') return json(res, 200, { status: 'ok' });
     if (root === 'google-login') return await firebaseLogin(req, res, sql);
     if (root === 'products' && b === 'availability' && method === 'GET') return await productAvailability(req, res, sql, a ?? '');
-    if (root === 'products' && b === 'reviews' && method === 'GET') return await listReviews(req, res, sql, a);
+    if (root === 'products' && b === 'reviews' && method === 'GET') { await ensureReviewSchema(); return await listReviews(req, res, sql, a); }
     if (root === 'products' && method === 'GET' && !b) return await catalogProducts(req, res, sql, false, a);
     if (root === 'admin' && a === 'products' && method === 'GET') { const au = await admin(req, res); if (!au) return; return await catalogProducts(req, res, sql, true, b); }
-    if (root === 'admin' && a === 'reviews' && method === 'GET') { const au = await admin(req, res); if (!au) return; return await listReviews(req, res, sql); }
+    if (root === 'admin' && a === 'reviews' && method === 'GET') { const au = await admin(req, res); if (!au) return; await ensureReviewSchema(); return await listReviews(req, res, sql); }
     if (root === 'admin' && a === 'bookings' && b && c === 'return' && method === 'POST') { const au = await admin(req, res); if (!au) return; return await markBookingReturned(res, sql, b); }
     if (root === 'admin' && a === 'bookings' && b && c === 'status' && method === 'PUT') { const au = await admin(req, res); if (!au) return; const status = val(body(req), 'status'); if (!['pending_payment','confirmed','processing','ready','completed','cancelled','expired'].includes(status)) return fail(res, 400, 'Status booking tidak valid.'); const changed = await changeBookingStatus(sql, b, status); return changed ? ok(res, { booking: bookingJson((await sql.query(`${bookingSelect} WHERE b.id=$1`, [b])).rows[0]) }) : fail(res, 404, 'Booking tidak ditemukan.'); }
-    if (root === 'bookings' && b === 'review' && (method === 'POST' || method === 'GET')) { const u = await auth(req); if (!u) return fail(res, 401, 'Sesi masuk tidak valid.'); return await bookingReview(req, res, sql, a ?? '', u); }
+    if (root === 'bookings' && b === 'review' && (method === 'POST' || method === 'GET')) { const u = await auth(req); if (!u) return fail(res, 401, 'Sesi masuk tidak valid.'); await ensureReviewSchema(); return await bookingReview(req, res, sql, a ?? '', u); }
     if (root === 'bookings' && a && b === 'complete' && method === 'POST') {
       const u = await auth(req);
       if (!u) return fail(res, 401, 'Sesi masuk tidak valid.');
@@ -146,8 +179,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (root === 'login' && method === 'POST') {
       const d=body(req), identifier=val(d,'email').toLowerCase(), password=val(d,'password');
-      const {rows}=await sql.query(`SELECT id,name,username,email,phone,role,avatar_url,password_salt,password_hash FROM users WHERE LOWER(email)=$1 OR LOWER(username)=$1 LIMIT 1`,[identifier]);
-      const u=rows[0],actual=Buffer.from(passwordHash(password,u?.password_salt??'')),expected=Buffer.from(u?.password_hash??''); if (!u || !u.password_salt || actual.length!==expected.length || !timingSafeEqual(actual as any,expected as any)) return fail(res,401,'Username/email atau kata sandi salah.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) || !password) return fail(res,400,'Masukkan email dan kata sandi yang valid.');
+      const {rows}=await sql.query(`SELECT id,name,username,email,phone,role,avatar_url,password_salt,password_hash FROM users WHERE LOWER(email)=$1 LIMIT 1`,[identifier]);
+      const u=rows[0],actual=Buffer.from(passwordHash(password,u?.password_salt??'')),expected=Buffer.from(u?.password_hash??''); if (!u || !u.password_salt || actual.length!==expected.length || !timingSafeEqual(actual as any,expected as any)) return fail(res,401,'Email atau kata sandi salah.');
+      if (u.role === 'admin' && u.email.toLowerCase() !== 'geminiflo@admin.com') return fail(res,403,'Akun admin hanya dapat masuk menggunakan email admin resmi.');
       return createSession(res,u);
     }
     if (root === 'logout' && method === 'POST') { const u=await auth(req); if (u) await sql.query(`DELETE FROM auth_sessions WHERE token_hash=$1`,[hashToken(u._token)]); return ok(res,null); }
@@ -158,7 +193,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if(rows[0]) { const raw=token(); await sql.query(`INSERT INTO password_reset_tokens(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 minutes')`,[hashToken(raw),rows[0].id]); const link=`${process.env.APP_RESET_URL ?? 'geminiflo://reset-password'}?email=${encodeURIComponent(email)}&token=${encodeURIComponent(raw)}`; const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[email],subject:'Reset kata sandi GEMINIFLO',html:`<p>Gunakan tautan berikut untuk mengatur ulang kata sandi (berlaku 30 menit):</p><p><a href="${link}">Atur ulang kata sandi</a></p>`})}); if(!sent.ok) throw new Error('Email reset tidak dapat dikirim.'); }
       return ok(res,{message:'Jika email terdaftar, tautan reset telah dikirim.'});
     }
-    if (root === 'reset-password' && method === 'POST') { const d=body(req),email=val(d,'email').toLowerCase(),password=val(d,'password'),raw=val(d,'token'); if(password.length<8||password!==val(d,'password_confirmation')) return fail(res,400,'Kata sandi minimal 8 karakter dan konfirmasi harus sama.'); const {rows}=await sql.query(`SELECT t.user_id FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE LOWER(u.email)=$1 AND t.token_hash=$2 AND t.expires_at>NOW()`,[email,hashToken(raw)]); if(!rows[0]) return fail(res,400,'Tautan reset tidak valid atau kedaluwarsa.'); const salt=token(); await sql.query(`UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHash(password,salt),rows[0].user_id]); await sql.query(`DELETE FROM password_reset_tokens WHERE user_id=$1`,[rows[0].user_id]); return ok(res,null); }
+    if (root === 'reset-password' && method === 'POST') { const d=body(req),email=val(d,'email').toLowerCase(),password=val(d,'password'),raw=val(d,'token'); if(password.length<8||password!==val(d,'password_confirmation')) return fail(res,400,'Kata sandi minimal 8 karakter dan konfirmasi harus sama.'); const {rows}=await sql.query(`SELECT t.user_id FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE LOWER(u.email)=$1 AND t.token_hash=$2 AND t.expires_at>NOW()`,[email,hashToken(raw)]); if(!rows[0]) return fail(res,400,'Tautan reset tidak valid atau kedaluwarsa.'); const salt=token(); await sql.query(`UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHash(password,salt),rows[0].user_id]); await sql.query(`DELETE FROM password_reset_tokens WHERE user_id=$1`,[rows[0].user_id]); await sql.query(`DELETE FROM auth_sessions WHERE user_id=$1`,[rows[0].user_id]); return ok(res,null); }
 
     if (root === 'categories' && method === 'GET') { const {rows}=await sql.query(`SELECT c.id,c.name,c.icon,COUNT(p.id)::int AS product_count FROM categories c LEFT JOIN products p ON p.category_id=c.id AND p.is_active GROUP BY c.id ORDER BY c.id`); return json(res,200,{categories:rows}); }
     if (root === 'products' || (root==='admin' && a==='products')) {
@@ -206,7 +241,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       return ok(res,null,200,'Akun dan seluruh data Geminiflo berhasil dihapus.');
     }
-    if (root==='profile') { if(!u)return fail(res,401,'Sesi masuk tidak valid.'); if(a==='change-password'&&method==='POST'){const d=body(req),cur=val(d,'current_password'),next=val(d,'password');const {rows}=await sql.query(`SELECT password_salt,password_hash FROM users WHERE id=$1`,[u.id]);if(next.length<8||next!==val(d,'password_confirmation'))return fail(res,400,'Kata sandi baru minimal 8 karakter dan konfirmasinya harus sama.');const actual=Buffer.from(passwordHash(cur,rows[0].password_salt)),expected=Buffer.from(rows[0].password_hash);if(actual.length!==expected.length||!timingSafeEqual(actual as any,expected as any))return fail(res,401,'Kata sandi lama tidak sesuai.');const salt=token();await sql.query(`UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHash(next,salt),u.id]);return ok(res,null);} if(method==='GET')return ok(res,userJson(u));if(method==='PUT'){const d=body(req);const {rows}=await sql.query(`UPDATE users SET name=$1,phone=$2,avatar_url=COALESCE($3,avatar_url) WHERE id=$4 RETURNING id,name,username,email,phone,role,avatar_url`,[d.name??u.name,d.phone??u.phone,d.avatar??null,u.id]);return ok(res,userJson(rows[0]),200,'Profil diperbarui.');}return fail(res,405,'Metode profil tidak didukung.'); }
+    if (root==='profile') { if(!u)return fail(res,401,'Sesi masuk tidak valid.'); if(a==='change-password'&&method==='POST'){const d=body(req),cur=val(d,'current_password'),next=val(d,'password');const {rows}=await sql.query(`SELECT password_salt,password_hash FROM users WHERE id=$1`,[u.id]);if(next.length<8||next!==val(d,'password_confirmation'))return fail(res,400,'Kata sandi baru minimal 8 karakter dan konfirmasinya harus sama.');const actual=Buffer.from(passwordHash(cur,rows[0].password_salt)),expected=Buffer.from(rows[0].password_hash);if(actual.length!==expected.length||!timingSafeEqual(actual as any,expected as any))return fail(res,401,'Kata sandi lama tidak sesuai.');const salt=token();await sql.query(`UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHash(next,salt),u.id]);await sql.query(`DELETE FROM auth_sessions WHERE user_id=$1 AND token_hash<>$2`,[u.id,hashToken(u._token)]);return ok(res,null);} if(method==='GET')return ok(res,userJson(u));if(method==='PUT'){const d=body(req);const {rows}=await sql.query(`UPDATE users SET name=$1,phone=$2,avatar_url=COALESCE($3,avatar_url) WHERE id=$4 RETURNING id,name,username,email,phone,role,avatar_url`,[d.name??u.name,d.phone??u.phone,d.avatar??null,u.id]);return ok(res,userJson(rows[0]),200,'Profil diperbarui.');}return fail(res,405,'Metode profil tidak didukung.'); }
 
     if (root==='addresses') { if(!u)return fail(res,401,'Sesi masuk tidak valid.'); if(method==='GET'&&!a){const {rows}=await sql.query(`SELECT * FROM addresses WHERE user_id=$1 ORDER BY is_primary DESC,created_at DESC`,[u.id]);return ok(res,{addresses:rows.map(addressJson)});}if(method==='PUT'&&b==='primary'&&a){const {rows}=await sql.query(`UPDATE addresses SET is_primary=(id=$1) WHERE user_id=$2 RETURNING id,is_primary`,[a,u.id]);return rows.length?ok(res,null):fail(res,404,'Alamat tidak ditemukan.');} if(method==='POST'||method==='PUT'){const d=body(req),aid=a??val(d,'id',id('ADR'));const values=[aid,u.id,val(d,'label','Rumah'),val(d,'recipient_name',u.name),val(d,'phone',u.phone),val(d,'address_line'),val(d,'city'),val(d,'postal_code')||null,d.is_primary===true];if(!values[4]||!values[5])return fail(res,400,'Telepon dan alamat wajib diisi.');if(values[8])await sql.query(`UPDATE addresses SET is_primary=false WHERE user_id=$1`,[u.id]);const q=method==='POST'?`INSERT INTO addresses(id,user_id,label,recipient_name,phone,address_line,city,postal_code,is_primary) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`:`UPDATE addresses SET label=$3,recipient_name=$4,phone=$5,address_line=$6,city=$7,postal_code=$8,is_primary=$9 WHERE id=$1 AND user_id=$2 RETURNING *`;const {rows}=await sql.query(q,values);return rows[0]?ok(res,addressJson(rows[0]),method==='POST'?201:200):fail(res,404,'Alamat tidak ditemukan.');} if(method==='DELETE'&&a){const x=await sql.query(`DELETE FROM addresses WHERE id=$1 AND user_id=$2`,[a,u.id]);return x.rowCount?ok(res,null):fail(res,404,'Alamat tidak ditemukan.');}return fail(res,405,'Metode alamat tidak didukung.'); }
 
