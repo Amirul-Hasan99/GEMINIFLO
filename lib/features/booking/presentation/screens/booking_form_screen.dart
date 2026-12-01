@@ -41,6 +41,7 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
   final _notesCtrl = TextEditingController();
 
   DateTime? _startDate;
+  bool _isSubmitting = false;
   // true = Pengiriman & Antar-Jemput oleh Toko (include instalasi)
   // false = Pick-up / Ambil Sendiri di Florist (include instalasi / mandiri)
   bool _isStoreDelivery = true;
@@ -118,6 +119,7 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
   }
 
   Future<void> _submit(String productName, double productPrice) async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
     if (_startDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -129,56 +131,95 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
       return;
     }
 
+    setState(() => _isSubmitting = true);
     try {
-      final response = await ref
-          .read(apiClientProvider)
-          .get(
-            ApiConstants.productAvailability(widget.productId),
-            queryParameters: {
-              'start_date': _startDate!.toUtc().toIso8601String(),
-              'end_date': _startDate!
-                  .add(const Duration(hours: 24))
-                  .toUtc()
-                  .toIso8601String(),
-              if (widget.initialBooking != null)
-                'exclude_booking_id': widget.initialBooking!.id,
-            },
-          );
-      final availability = response.data['data'];
-      if (availability is Map && availability['is_available'] != true) {
+      try {
+        final response = await ref
+            .read(apiClientProvider)
+            .get(
+              ApiConstants.productAvailability(widget.productId),
+              queryParameters: {
+                'start_date': _startDate!.toUtc().toIso8601String(),
+                'end_date': _startDate!
+                    .add(const Duration(hours: 24))
+                    .toUtc()
+                    .toIso8601String(),
+                if (widget.initialBooking != null)
+                  'exclude_booking_id': widget.initialBooking!.id,
+              },
+            );
+        final availability = response.data['data'];
+        if (availability is Map && availability['is_available'] != true) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Papan bunga sudah dipesan pada tanggal tersebut.',
+                ),
+                backgroundColor: AppColors.statusWarning,
+              ),
+            );
+          }
+          return;
+        }
+      } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Papan bunga sudah dipesan pada tanggal tersebut.'),
-              backgroundColor: AppColors.statusWarning,
+            SnackBar(
+              content: Text('Ketersediaan belum dapat diperiksa: $error'),
             ),
           );
         }
         return;
       }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ketersediaan belum dapat diperiksa: $error')),
-        );
-      }
-      return;
-    }
 
-    Booking? booking;
-    final existing = widget.initialBooking;
-    try {
-      if (existing != null) {
-        booking = await ref
-            .read(myBookingsProvider.notifier)
-            .updateBooking(
-              Booking(
-                id: existing.id,
-                bookingCode: existing.bookingCode,
+      Booking? booking;
+      final existing = widget.initialBooking;
+      try {
+        if (existing != null) {
+          booking = await ref
+              .read(myBookingsProvider.notifier)
+              .updateBooking(
+                Booking(
+                  id: existing.id,
+                  bookingCode: existing.bookingCode,
+                  productId: widget.productId,
+                  productName: productName,
+                  productImageUrl: existing.productImageUrl,
+                  customerId: existing.customerId,
+                  customerName: _nameCtrl.text.trim(),
+                  customerPhone: _phoneCtrl.text.trim(),
+                  eventAddress: _isStoreDelivery
+                      ? _addressCtrl.text.trim()
+                      : (_addressCtrl.text.trim().isEmpty
+                            ? 'Pick-up di Florist Geminiflo (Jl. Bunga Mawar No. 12, Pontianak)'
+                            : 'Pick-up Florist - Acara di: ${_addressCtrl.text.trim()}'),
+                  eventMessage: _messageCtrl.text.trim(),
+                  notes: _notesCtrl.text.trim().isNotEmpty
+                      ? _notesCtrl.text.trim()
+                      : null,
+                  startDate: _startDate!,
+                  endDate: _startDate!.add(const Duration(hours: 24)),
+                  withDelivery: _isStoreDelivery,
+                  withInstallation: _isStoreDelivery,
+                  subtotal: productPrice,
+                  deliveryFee: 0,
+                  installationFee: 0,
+                  total: _calculateTotal(productPrice),
+                  status: existing.status,
+                  createdAt: existing.createdAt,
+                  paymentDeadline: existing.paymentDeadline,
+                ),
+              );
+        } else {
+          booking = await ref
+              .read(createBookingProvider.notifier)
+              .createBooking(
                 productId: widget.productId,
                 productName: productName,
-                productImageUrl: existing.productImageUrl,
-                customerId: existing.customerId,
+                productPrice: productPrice,
+                startDate: _startDate!,
+                endDate: _startDate!.add(const Duration(hours: 24)),
                 customerName: _nameCtrl.text.trim(),
                 customerPhone: _phoneCtrl.text.trim(),
                 eventAddress: _isStoreDelivery
@@ -190,60 +231,43 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                 notes: _notesCtrl.text.trim().isNotEmpty
                     ? _notesCtrl.text.trim()
                     : null,
-                startDate: _startDate!,
-                endDate: _startDate!.add(const Duration(hours: 24)),
                 withDelivery: _isStoreDelivery,
                 withInstallation: _isStoreDelivery,
-                subtotal: productPrice,
-                deliveryFee: 0,
-                installationFee: 0,
-                total: _calculateTotal(productPrice),
-                status: existing.status,
-                createdAt: existing.createdAt,
-                paymentDeadline: existing.paymentDeadline,
-              ),
-            );
-      } else {
-        booking = await ref
-            .read(createBookingProvider.notifier)
-            .createBooking(
-              productId: widget.productId,
-              productName: productName,
-              productPrice: productPrice,
-              startDate: _startDate!,
-              endDate: _startDate!.add(const Duration(hours: 24)),
-              customerName: _nameCtrl.text.trim(),
-              customerPhone: _phoneCtrl.text.trim(),
-              eventAddress: _isStoreDelivery
-                  ? _addressCtrl.text.trim()
-                  : (_addressCtrl.text.trim().isEmpty
-                        ? 'Pick-up di Florist Geminiflo (Jl. Bunga Mawar No. 12, Pontianak)'
-                        : 'Pick-up Florist - Acara di: ${_addressCtrl.text.trim()}'),
-              eventMessage: _messageCtrl.text.trim(),
-              notes: _notesCtrl.text.trim().isNotEmpty
-                  ? _notesCtrl.text.trim()
-                  : null,
-              withDelivery: _isStoreDelivery,
-              withInstallation: _isStoreDelivery,
-            );
+              );
+        }
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Pesanan gagal diperbarui: $error')),
+          );
+        }
+        return;
       }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Pesanan gagal diperbarui: $error')),
-        );
-      }
-      return;
-    }
 
-    if (!mounted) return;
-    if (booking != null) {
+      if (booking == null) {
+        final error = ref.read(createBookingProvider).error;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                error ?? 'Booking gagal dibuat. Silakan coba lagi.',
+              ),
+              backgroundColor: AppColors.statusError,
+            ),
+          );
+        }
+        return;
+      }
+
+      if (!mounted) return;
       unawaited(
         context.push(
           RouteNames.bookingConfirmation,
           extra: {'booking': booking, 'productName': productName},
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -569,7 +593,7 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                         ? 'Lanjut ke Konfirmasi'
                         : 'Simpan Perubahan',
                     onPressed: () => _submit(product.name, product.pricePerDay),
-                    isLoading: bookingState.isLoading,
+                    isLoading: _isSubmitting || bookingState.isLoading,
                     width: double.infinity,
                   ),
                   const SizedBox(height: AppSpacing.lg),
