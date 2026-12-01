@@ -6,6 +6,7 @@ abstract class AuthRepository {
   Future<User> register({
     required String name,
     required String email,
+    required String firebaseIdToken,
     required String password,
     required String passwordConfirmation,
     String? username,

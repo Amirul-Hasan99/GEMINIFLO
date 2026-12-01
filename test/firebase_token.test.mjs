@@ -7,6 +7,7 @@ import {
   firebaseLogin,
   firebaseProjectId,
   FirebaseTokenError,
+  verifiedRegistrationClaims,
 } from '../api/feature-routes.ts';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
@@ -69,6 +70,28 @@ test('expired Firebase ID token is rejected as expired', async () => {
   );
 });
 
+test('email registration accepts a verified token only for the same email address', async () => {
+  const claims = await verifiedRegistrationClaims(
+    createFirebaseToken(),
+    'Customer@Example.com',
+  );
+  assert.equal(claims.email, 'customer@example.com');
+  await assert.rejects(
+    verifiedRegistrationClaims(
+      createFirebaseToken(),
+      'another@example.com',
+    ),
+    (error) => error instanceof FirebaseTokenError && /tidak cocok/.test(error.message),
+  );
+  await assert.rejects(
+    verifiedRegistrationClaims(
+      createFirebaseToken({ email_verified: false }),
+      'customer@example.com',
+    ),
+    (error) => error instanceof FirebaseTokenError && /email terverifikasi/.test(error.message),
+  );
+});
+
 test('Google login cannot authenticate an admin account', async () => {
   const calls = [];
   const sql = {
@@ -92,4 +115,42 @@ test('Google login cannot authenticate an admin account', async () => {
   assert.equal(response.statusCode, 403);
   assert.match(response.body.message, /Akun admin/);
   assert.equal(calls.length, 1);
+});
+
+test('Google sign-up works before the production google_uid migration is applied', async () => {
+  const calls = [];
+  const sql = {
+    query: async (query, values) => {
+      calls.push({ query, values });
+      if (query.includes('WHERE google_uid=$1')) {
+        const error = new Error('column "google_uid" does not exist');
+        error.code = '42703';
+        throw error;
+      }
+      if (query.includes('WHERE LOWER(email)=$1')) return { rows: [] };
+      if (query.startsWith('INSERT INTO users')) {
+        assert.doesNotMatch(query, /google_uid/);
+        return { rows: [{ id: values[0], name: values[1], username: values[2], email: values[3], role: 'user' }] };
+      }
+      if (query.startsWith('INSERT INTO auth_sessions')) return { rows: [] };
+      throw new Error(`Unexpected query: ${query}`);
+    },
+  };
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+
+  await firebaseLogin(
+    { method: 'POST', body: { id_token: createFirebaseToken() } },
+    response,
+    sql,
+  );
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.success, true);
+  assert.equal(response.body.data.user.email, 'customer@example.com');
+  assert.ok(response.body.data.token);
+  assert.equal(calls.filter(({ query }) => query.startsWith('INSERT INTO users')).length, 1);
 });

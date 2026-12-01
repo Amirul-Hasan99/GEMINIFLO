@@ -54,6 +54,19 @@ export async function firebaseClaims(rawToken: string) {
   return claims;
 }
 
+export async function verifiedRegistrationClaims(rawToken: string, email: string) {
+  const claims = await firebaseClaims(rawToken);
+  if (
+    claims.email_verified !== true ||
+    String(claims.email).toLowerCase() !== email.trim().toLowerCase()
+  ) {
+    throw new FirebaseTokenError(
+      'Email yang diverifikasi tidak cocok dengan email pendaftaran.',
+    );
+  }
+  return claims;
+}
+
 let certificateCache: { expiresAt: number; values: Record<string, string> } | undefined;
 async function firebaseSigningCertificates() {
   if (certificateCache && certificateCache.expiresAt > Date.now()) return certificateCache.values;
@@ -70,18 +83,32 @@ export async function firebaseLogin(req: any, res: any, sql: any) {
   if (!rawToken) return res.status(400).json({ success: false, message: 'Token Google wajib dikirim.' });
   const claims = await firebaseClaims(rawToken);
   const email = String(claims.email).toLowerCase();
-  const existing = await sql.query('SELECT id,name,username,email,phone,role,avatar_url FROM users WHERE google_uid=$1 OR LOWER(email)=$2 ORDER BY CASE WHEN google_uid=$1 THEN 0 ELSE 1 END LIMIT 1', [claims.sub, email]);
+  let supportsGoogleUid = true;
+  let existing;
+  try {
+    existing = await sql.query('SELECT id,name,username,email,phone,role,avatar_url FROM users WHERE google_uid=$1 OR LOWER(email)=$2 ORDER BY CASE WHEN google_uid=$1 THEN 0 ELSE 1 END LIMIT 1', [claims.sub, email]);
+  } catch (error: any) {
+    if (error?.code !== '42703') throw error;
+    supportsGoogleUid = false;
+    existing = await sql.query('SELECT id,name,username,email,phone,role,avatar_url FROM users WHERE LOWER(email)=$1 LIMIT 1', [email]);
+  }
   let user = existing.rows[0];
   if (user) {
     if (user.role === 'admin') {
       return res.status(403).json({ success: false, message: 'Akun admin harus masuk menggunakan username dan password admin.' });
     }
-    await sql.query('UPDATE users SET google_uid=$1, avatar_url=COALESCE(avatar_url,$2), name=CASE WHEN name IS NULL OR name=\'\' THEN $3 ELSE name END WHERE id=$4', [claims.sub, claims.picture ?? null, claims.name ?? email.split('@')[0], user.id]);
+    if (supportsGoogleUid) {
+      await sql.query('UPDATE users SET google_uid=$1, avatar_url=COALESCE(avatar_url,$2), name=CASE WHEN name IS NULL OR name=\'\' THEN $3 ELSE name END WHERE id=$4', [claims.sub, claims.picture ?? null, claims.name ?? email.split('@')[0], user.id]);
+    } else {
+      await sql.query('UPDATE users SET avatar_url=COALESCE(avatar_url,$1), name=CASE WHEN name IS NULL OR name=\'\' THEN $2 ELSE name END WHERE id=$3', [claims.picture ?? null, claims.name ?? email.split('@')[0], user.id]);
+    }
   } else {
     const id = userId();
     const base = String(claims.name ?? email.split('@')[0]).toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 22) || 'pelanggan';
     const username = `${base}.${claims.sub.slice(-6)}`;
-    const inserted = await sql.query('INSERT INTO users(id,name,username,email,role,avatar_url,google_uid) VALUES($1,$2,$3,$4,\'user\',$5,$6) RETURNING id,name,username,email,phone,role,avatar_url', [id, claims.name ?? email.split('@')[0], username, email, claims.picture ?? null, claims.sub]);
+    const inserted = supportsGoogleUid
+      ? await sql.query('INSERT INTO users(id,name,username,email,role,avatar_url,google_uid) VALUES($1,$2,$3,$4,\'user\',$5,$6) RETURNING id,name,username,email,phone,role,avatar_url', [id, claims.name ?? email.split('@')[0], username, email, claims.picture ?? null, claims.sub])
+      : await sql.query('INSERT INTO users(id,name,username,email,role,avatar_url) VALUES($1,$2,$3,$4,\'user\',$5) RETURNING id,name,username,email,phone,role,avatar_url', [id, claims.name ?? email.split('@')[0], username, email, claims.picture ?? null]);
     user = inserted.rows[0];
   }
   const session = sessionToken();

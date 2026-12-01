@@ -36,6 +36,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<User> register({
     required String name,
     required String email,
+    required String firebaseIdToken,
     required String password,
     required String passwordConfirmation,
     String? username,
@@ -45,6 +46,7 @@ class AuthRepositoryImpl implements AuthRepository {
     final result = await remoteDataSource.register(
       name: name,
       email: email,
+      firebaseIdToken: firebaseIdToken,
       password: password,
       passwordConfirmation: passwordConfirmation,
       username: username,

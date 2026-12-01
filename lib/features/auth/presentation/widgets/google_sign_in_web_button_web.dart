@@ -11,12 +11,14 @@ class GoogleSignInWebButton extends StatefulWidget {
     required this.enabled,
     required this.onIdToken,
     required this.onError,
+    this.isSignUp = false,
     super.key,
   });
 
   final bool enabled;
-  final ValueChanged<String> onIdToken;
+  final Future<void> Function(String) onIdToken;
   final ValueChanged<Object> onError;
+  final bool isSignUp;
 
   @override
   State<GoogleSignInWebButton> createState() => _GoogleSignInWebButtonState();
@@ -26,6 +28,7 @@ class _GoogleSignInWebButtonState extends State<GoogleSignInWebButton> {
   StreamSubscription<GoogleSignInAuthenticationEvent>? _subscription;
   bool _ready = false;
   bool _failedToInitialize = false;
+  bool _handlingAuthentication = false;
 
   @override
   void initState() {
@@ -50,7 +53,9 @@ class _GoogleSignInWebButtonState extends State<GoogleSignInWebButton> {
   }
 
   void _handleAuthenticationEvent(GoogleSignInAuthenticationEvent event) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     if (event is! GoogleSignInAuthenticationEventSignIn) return;
+    if (_handlingAuthentication) return;
     final idToken = event.user.authentication.idToken;
     if (idToken == null || idToken.isEmpty) {
       widget.onError(
@@ -58,7 +63,18 @@ class _GoogleSignInWebButtonState extends State<GoogleSignInWebButton> {
       );
       return;
     }
-    widget.onIdToken(idToken);
+    _handlingAuthentication = true;
+    unawaited(_processIdToken(idToken));
+  }
+
+  Future<void> _processIdToken(String idToken) async {
+    try {
+      await widget.onIdToken(idToken);
+    } catch (error) {
+      if (mounted) widget.onError(error);
+    } finally {
+      _handlingAuthentication = false;
+    }
   }
 
   @override
@@ -108,7 +124,9 @@ class _GoogleSignInWebButtonState extends State<GoogleSignInWebButton> {
               type: google_web.GSIButtonType.standard,
               theme: google_web.GSIButtonTheme.outline,
               size: google_web.GSIButtonSize.large,
-              text: google_web.GSIButtonText.signinWith,
+              text: widget.isSignUp
+                  ? google_web.GSIButtonText.signupWith
+                  : google_web.GSIButtonText.signinWith,
               shape: google_web.GSIButtonShape.rectangular,
               logoAlignment: google_web.GSIButtonLogoAlignment.left,
               minimumWidth: 280,

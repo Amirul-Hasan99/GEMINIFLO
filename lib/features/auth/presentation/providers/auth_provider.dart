@@ -148,6 +148,7 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<bool> register({
     required String name,
     required String email,
+    required String firebaseIdToken,
     required String password,
     required String passwordConfirmation,
     String? username,
@@ -159,6 +160,7 @@ class AuthNotifier extends Notifier<AuthState> {
       final user = await _repository.register(
         name: name,
         email: email,
+        firebaseIdToken: firebaseIdToken,
         password: password,
         passwordConfirmation: passwordConfirmation,
         username: username,
