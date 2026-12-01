@@ -159,6 +159,11 @@ class ProfileScreen extends ConsumerWidget {
                         'Tentang',
                         () => context.push(RouteNames.about),
                       ),
+                      _ProfileShortcutData(
+                        Icons.delete_forever_outlined,
+                        'Hapus akun permanen',
+                        () => _deleteAccount(context, ref),
+                      ),
                     ];
                     return GridView.builder(
                       padding: EdgeInsets.zero,
@@ -189,15 +194,6 @@ class ProfileScreen extends ConsumerWidget {
                   Icons.logout_outlined,
                   size: 18,
                   color: AppColors.statusError,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () => _deleteAccount(context, ref),
-                icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                label: const Text('Hapus akun permanen'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.statusError,
-                  minimumSize: const Size.fromHeight(42),
                 ),
               ),
             ],
