@@ -50,7 +50,10 @@ class MyBookingsState {
 class MyBookingsNotifier extends Notifier<MyBookingsState> {
   @override
   MyBookingsState build() {
-    Future.microtask(() => loadBookings());
+    final userId = ref.watch(authStateProvider.select((auth) => auth.user?.id));
+    if (userId != null) {
+      Future.microtask(() => loadBookings());
+    }
     return const MyBookingsState();
   }
 

@@ -35,7 +35,9 @@ class ApiException implements Exception {
         );
       case 404:
         return ApiException(
-          message: 'Data atau halaman yang dicari tidak ditemukan.',
+          message: data is Map && data['message'] != null
+              ? data['message'].toString()
+              : 'Data atau halaman yang dicari tidak ditemukan.',
           statusCode: code,
           data: data,
         );

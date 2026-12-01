@@ -18,7 +18,7 @@ final adminReviewsProvider = FutureProvider.autoDispose<List<Review>>(
 );
 
 final bookingReviewProvider =
-    FutureProvider.family<Map<String, dynamic>?, String>(
-      (ref, bookingId) =>
-          ref.watch(reviewDataSourceProvider).getBookingReview(bookingId),
-    );
+    FutureProvider.family<Map<String, dynamic>?, String>((ref, bookingId) {
+      ref.watch(authStateProvider.select((auth) => auth.user?.id));
+      return ref.watch(reviewDataSourceProvider).getBookingReview(bookingId);
+    });

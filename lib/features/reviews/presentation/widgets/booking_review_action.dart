@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../booking/presentation/providers/booking_provider.dart';
 import '../providers/review_provider.dart';
 
 class BookingReviewAction extends ConsumerWidget {
@@ -86,8 +89,7 @@ class BookingReviewAction extends ConsumerWidget {
                     5,
                     (index) => IconButton(
                       tooltip: '${index + 1} bintang',
-                      onPressed: () =>
-                          setDialogState(() => rating = index + 1),
+                      onPressed: () => setDialogState(() => rating = index + 1),
                       icon: Icon(
                         index < rating ? Icons.star : Icons.star_border,
                         color: AppColors.secondary,
@@ -128,11 +130,13 @@ class BookingReviewAction extends ConsumerWidget {
     }
 
     try {
-      await ref.read(reviewDataSourceProvider).submit(
-        bookingId: bookingId,
-        rating: rating,
-        comment: comment.text.trim(),
-      );
+      await ref
+          .read(reviewDataSourceProvider)
+          .submit(
+            bookingId: bookingId,
+            rating: rating,
+            comment: comment.text.trim(),
+          );
       ref.invalidate(bookingReviewProvider(bookingId));
       ref.invalidate(productReviewsProvider(productId));
       ref.invalidate(adminReviewsProvider);
@@ -142,9 +146,21 @@ class BookingReviewAction extends ConsumerWidget {
         );
       }
     } catch (error) {
+      final isBookingNotFound =
+          error is ApiException && error.statusCode == 404;
+      if (isBookingNotFound) {
+        await ref.read(authStateProvider.notifier).checkAuthStatus();
+        await ref.read(myBookingsProvider.notifier).loadBookings();
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ulasan gagal dikirim: $error')),
+          SnackBar(
+            content: Text(
+              isBookingNotFound
+                  ? 'Booking tidak ditemukan untuk akun yang sedang masuk. Pesanan sudah dimuat ulang; pastikan Anda memakai akun pembooking.'
+                  : 'Ulasan gagal dikirim: $error',
+            ),
+          ),
         );
       }
     } finally {
