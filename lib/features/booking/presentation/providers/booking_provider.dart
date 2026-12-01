@@ -113,6 +113,16 @@ class MyBookingsNotifier extends Notifier<MyBookingsState> {
     _refreshAvailability(productId);
   }
 
+  Future<void> completeBooking(String id) async {
+    final productId = state.bookings
+        .where((b) => b.id == id)
+        .firstOrNull
+        ?.productId;
+    await ref.read(bookingRepositoryProvider).completeBooking(id);
+    await loadBookings();
+    _refreshAvailability(productId);
+  }
+
   Future<void> deleteBooking(String id) async {
     final productId = state.bookings
         .where((b) => b.id == id)
@@ -200,6 +210,8 @@ class CreateBookingNotifier extends Notifier<CreateBookingState> {
     required String customerPhone,
     required String eventAddress,
     required String eventMessage,
+    String eventStartTime = '08:00',
+    String eventEndTime = '17:00',
     String? notes,
     required bool withDelivery,
     required bool withInstallation,
@@ -216,6 +228,8 @@ class CreateBookingNotifier extends Notifier<CreateBookingState> {
             customerPhone: customerPhone,
             eventAddress: eventAddress,
             eventMessage: eventMessage,
+            eventStartTime: eventStartTime,
+            eventEndTime: eventEndTime,
             notes: notes,
             withDelivery: withDelivery,
             withInstallation: withInstallation,

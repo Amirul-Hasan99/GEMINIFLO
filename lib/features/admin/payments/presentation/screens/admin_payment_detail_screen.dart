@@ -49,69 +49,6 @@ class _AdminPaymentDetailScreenState
     }
   }
 
-  void _confirmDeleteBooking(Payment payment) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Hapus Booking dan Pembayaran?',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        content: Text(
-          'Booking ${payment.bookingCode} beserta pembayaran, bukti transfer, dan ulasan terkait akan dihapus permanen. Ketersediaan papan bunga akan dihitung ulang dan dapat kembali tersedia jika tidak ada booking aktif lain.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.statusError,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              setState(() => _isProcessing = true);
-              final success = await ref
-                  .read(adminPaymentsListProvider.notifier)
-                  .deleteBooking(payment.bookingId);
-              if (!mounted) return;
-              setState(() => _isProcessing = false);
-
-              if (success) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Riwayat pembayaran ${payment.bookingCode} berhasil dihapus',
-                    ),
-                    backgroundColor: AppColors.statusSuccess,
-                  ),
-                );
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(RouteNames.adminPayments);
-                }
-              } else {
-                final error = ref.read(adminPaymentsListProvider).error;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Gagal menghapus booking: ${error ?? "silakan coba lagi."}',
-                    ),
-                    backgroundColor: AppColors.statusError,
-                  ),
-                );
-              }
-            },
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showRejectDialog(Payment payment) {
     String selectedReason = 'Nominal transfer tidak sesuai tagihan';
     final reasons = [
@@ -303,15 +240,6 @@ class _AdminPaymentDetailScreenState
             color: Colors.white,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.white),
-            tooltip: 'Hapus Booking dan Pembayaran',
-            onPressed: _isProcessing
-                ? null
-                : () => _confirmDeleteBooking(payment),
-          ),
-        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -509,20 +437,6 @@ class _AdminPaymentDetailScreenState
               icon: const Icon(
                 Icons.chat_outlined,
                 color: AppColors.primary,
-                size: 20,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AppButton(
-              text: 'Hapus Booking dan Pembayaran',
-              type: ButtonType.danger,
-              onPressed: _isProcessing
-                  ? null
-                  : () => _confirmDeleteBooking(payment),
-              width: double.infinity,
-              icon: const Icon(
-                Icons.delete_outline,
-                color: AppColors.statusError,
                 size: 20,
               ),
             ),

@@ -5,6 +5,7 @@ class Review {
     required this.productId,
     required this.customerName,
     required this.productName,
+    this.productImageUrl,
     required this.rating,
     required this.comment,
     required this.createdAt,
@@ -15,6 +16,7 @@ class Review {
   final String productId;
   final String customerName;
   final String productName;
+  final String? productImageUrl;
   final int rating;
   final String comment;
   final DateTime createdAt;
@@ -26,6 +28,7 @@ class Review {
     customerName:
         '${json['customer_name'] ?? json['customerName'] ?? 'Pelanggan'}',
     productName: '${json['product_name'] ?? json['productName'] ?? ''}',
+    productImageUrl: json['product_image_url']?.toString(),
     rating:
         (json['rating'] as num?)?.toInt() ??
         int.tryParse('${json['rating']}') ??

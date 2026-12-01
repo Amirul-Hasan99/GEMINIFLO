@@ -41,6 +41,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
   final _notesCtrl = TextEditingController();
 
   DateTime? _startDate;
+  TimeOfDay _eventStartTime = const TimeOfDay(hour: 8, minute: 0);
+  TimeOfDay _eventEndTime = const TimeOfDay(hour: 17, minute: 0);
   bool _isSubmitting = false;
   // true = Pengiriman & Antar-Jemput oleh Toko (include instalasi)
   // false = Pick-up / Ambil Sendiri di Florist (include instalasi / mandiri)
@@ -52,6 +54,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
     final booking = widget.initialBooking;
     if (booking != null) {
       _startDate = booking.startDate;
+      _eventStartTime = _parseTime(booking.eventStartTime, _eventStartTime);
+      _eventEndTime = _parseTime(booking.eventEndTime, _eventEndTime);
       _isStoreDelivery = booking.withDelivery;
       _nameCtrl.text = booking.customerName;
       _phoneCtrl.text = booking.customerPhone;
@@ -94,6 +98,42 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
     return productPrice;
   }
 
+  TimeOfDay _parseTime(String value, TimeOfDay fallback) {
+    final parts = value.split(':');
+    if (parts.length < 2) return fallback;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null || hour > 23 || minute > 59) {
+      return fallback;
+    }
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  String _timeValue(TimeOfDay value) =>
+      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickEventTime({required bool isStart}) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: isStart ? _eventStartTime : _eventEndTime,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme
+              .copyWith(primary: AppColors.primary),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isStart) {
+        _eventStartTime = picked;
+      } else {
+        _eventEndTime = picked;
+      }
+    });
+  }
+
   Future<void> _pickDate() async {
     final earliestDate = DateUtils.dateOnly(
       DateTime.now().add(const Duration(days: 1)),
@@ -125,6 +165,16 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pilih tanggal acara terlebih dahulu'),
+          backgroundColor: AppColors.statusWarning,
+        ),
+      );
+      return;
+    }
+    if (_eventEndTime.hour * 60 + _eventEndTime.minute <=
+        _eventStartTime.hour * 60 + _eventStartTime.minute) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Jam selesai harus setelah jam mulai acara.'),
           backgroundColor: AppColors.statusWarning,
         ),
       );
@@ -195,6 +245,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                             ? 'Pick-up di Florist Geminiflo (Jl. Bunga Mawar No. 12, Pontianak)'
                             : 'Pick-up Florist - Acara di: ${_addressCtrl.text.trim()}'),
                   eventMessage: _messageCtrl.text.trim(),
+                  eventStartTime: _timeValue(_eventStartTime),
+                  eventEndTime: _timeValue(_eventEndTime),
                   notes: _notesCtrl.text.trim().isNotEmpty
                       ? _notesCtrl.text.trim()
                       : null,
@@ -228,6 +280,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                           ? 'Pick-up di Florist Geminiflo (Jl. Bunga Mawar No. 12, Pontianak)'
                           : 'Pick-up Florist - Acara di: ${_addressCtrl.text.trim()}'),
                 eventMessage: _messageCtrl.text.trim(),
+                eventStartTime: _timeValue(_eventStartTime),
+                eventEndTime: _timeValue(_eventEndTime),
                 notes: _notesCtrl.text.trim().isNotEmpty
                     ? _notesCtrl.text.trim()
                     : null,
@@ -434,6 +488,27 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _EventTimeField(
+                          label: 'Jam Mulai',
+                          value: _eventStartTime.format(context),
+                          onTap: () => _pickEventTime(isStart: true),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: _EventTimeField(
+                          label: 'Jam Selesai',
+                          value: _eventEndTime.format(context),
+                          onTap: () => _pickEventTime(isStart: false),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
                   // Metode Pengiriman / Penyerahan (Included Pengiriman & Instalasi)
                   const _SectionTitle('Metode Penyerahan Papan Bunga'),
                   const SizedBox(height: 4),
@@ -622,6 +697,48 @@ class _SectionTitle extends StatelessWidget {
       ),
     );
   }
+}
+
+class _EventTimeField extends StatelessWidget {
+  const _EventTimeField({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: 6),
+      SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          icon: const Icon(Icons.schedule_outlined, size: 17),
+          label: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.primary,
+            side: const BorderSide(color: AppColors.border),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _DeliveryOptionCard extends StatelessWidget {

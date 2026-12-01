@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
@@ -21,13 +22,20 @@ class StatusBadge extends StatelessWidget {
     switch (status.toLowerCase()) {
       case 'available':
         return const StatusBadge(
-            label: 'Tersedia', variant: BadgeVariant.success);
+          label: 'Tersedia',
+          variant: BadgeVariant.success,
+        );
       case 'limited':
         return const StatusBadge(
-            label: 'Terbatas', variant: BadgeVariant.warning);
+          label: 'Terbatas',
+          variant: BadgeVariant.warning,
+        );
       case 'unavailable':
+      case 'booked':
         return const StatusBadge(
-            label: 'Habis', variant: BadgeVariant.error);
+          label: 'Sudah di booking',
+          variant: BadgeVariant.error,
+        );
       default:
         return StatusBadge(label: status, variant: BadgeVariant.neutral);
     }
@@ -35,6 +43,21 @@ class StatusBadge extends StatelessWidget {
 
   factory StatusBadge.fromStatus(String status) {
     final lower = status.toLowerCase();
+
+    if (lower == 'available' || lower == 'tersedia') {
+      return const StatusBadge(
+        label: 'Tersedia',
+        variant: BadgeVariant.success,
+      );
+    }
+    if (lower == 'unavailable' ||
+        lower == 'booked' ||
+        lower == 'sudah di booking') {
+      return const StatusBadge(
+        label: 'Sudah di booking',
+        variant: BadgeVariant.error,
+      );
+    }
 
     if (lower.contains('tersedia') ||
         lower.contains('lunas') ||
@@ -109,10 +132,7 @@ class StatusBadge extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(
-                color: fg,
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
           ],

@@ -14,7 +14,7 @@ enum BookingStatus {
       case BookingStatus.confirmed:
         return 'Dikonfirmasi';
       case BookingStatus.processing:
-        return 'Diproses';
+        return 'Booking';
       case BookingStatus.ready:
         return 'Siap';
       case BookingStatus.completed:
@@ -61,6 +61,8 @@ class Booking {
   final String customerPhone;
   final String eventAddress;
   final String eventMessage;
+  final String eventStartTime;
+  final String eventEndTime;
   final String? notes;
   final DateTime startDate;
   final DateTime endDate;
@@ -88,6 +90,8 @@ class Booking {
     required this.customerPhone,
     required this.eventAddress,
     required this.eventMessage,
+    this.eventStartTime = '08:00',
+    this.eventEndTime = '17:00',
     this.notes,
     required this.startDate,
     required this.endDate,

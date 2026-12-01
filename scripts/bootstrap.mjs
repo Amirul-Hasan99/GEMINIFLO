@@ -45,6 +45,7 @@ try {
   for (const [column, type] of [
     ['subtotal', 'NUMERIC(15,2) NOT NULL DEFAULT 0'], ['delivery_fee', 'NUMERIC(15,2) NOT NULL DEFAULT 0'],
     ['installation_fee', 'NUMERIC(15,2) NOT NULL DEFAULT 0'], ['payment_deadline', 'TIMESTAMPTZ'], ['returned_at', 'TIMESTAMPTZ'],
+    ['event_start_time', "TIME NOT NULL DEFAULT '08:00'"], ['event_end_time', "TIME NOT NULL DEFAULT '17:00'"],
   ]) await pool.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ${column} ${type}`);
   await pool.query(`ALTER TABLE reviews ADD COLUMN IF NOT EXISTS admin_response TEXT`);
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_booking_unique ON reviews(booking_id)`);

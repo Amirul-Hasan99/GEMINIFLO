@@ -161,8 +161,16 @@ class AdminPaymentsScreen extends ConsumerWidget {
           'Booking ${payment.bookingCode} beserta pembayaran, bukti transfer, dan ulasan terkait akan dihapus permanen. Ketersediaan papan bunga akan dihitung ulang dan dapat kembali tersedia jika tidak ada booking aktif lain.',
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+              side: const BorderSide(color: AppColors.border),
+              minimumSize: const Size(88, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
             child: const Text('Batal'),
           ),
           ElevatedButton(

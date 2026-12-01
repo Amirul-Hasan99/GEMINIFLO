@@ -41,6 +41,7 @@ class ApiConstants {
   static const String bookings = '/bookings';
   static String bookingDetail(String id) => '/bookings/$id';
   static String bookingCancel(String id) => '/bookings/$id/cancel';
+  static String bookingComplete(String id) => '/bookings/$id/complete';
 
   // Payment
   static const String paymentMethods = '/payment-methods';

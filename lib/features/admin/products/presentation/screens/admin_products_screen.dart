@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,11 +15,39 @@ import '../../../../../core/widgets/status_badge.dart';
 import '../../../../../core/widgets/product_image.dart';
 import '../../../../../features/catalog/presentation/providers/catalog_provider.dart';
 
-class AdminProductsScreen extends ConsumerWidget {
+class AdminProductsScreen extends ConsumerStatefulWidget {
   const AdminProductsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminProductsScreen> createState() =>
+      _AdminProductsScreenState();
+}
+
+class _AdminProductsScreenState extends ConsumerState<AdminProductsScreen> {
+  Timer? _availabilityRefresh;
+
+  @override
+  void initState() {
+    super.initState();
+    _availabilityRefresh = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted ||
+          GoRouter.of(context).routeInformationProvider.value.uri.path !=
+              RouteNames.adminProducts ||
+          ref.read(catalogProvider).isLoading) {
+        return;
+      }
+      unawaited(ref.read(catalogProvider.notifier).loadProducts(silent: true));
+    });
+  }
+
+  @override
+  void dispose() {
+    _availabilityRefresh?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final catalogState = ref.watch(catalogProvider);
 
     return Scaffold(

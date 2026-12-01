@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,9 +23,25 @@ class CatalogScreen extends ConsumerStatefulWidget {
 
 class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   final _searchCtrl = TextEditingController();
+  Timer? _availabilityRefresh;
+
+  @override
+  void initState() {
+    super.initState();
+    _availabilityRefresh = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted ||
+          GoRouter.of(context).routeInformationProvider.value.uri.path !=
+              RouteNames.catalog ||
+          ref.read(catalogProvider).isLoading) {
+        return;
+      }
+      unawaited(ref.read(catalogProvider.notifier).loadProducts(silent: true));
+    });
+  }
 
   @override
   void dispose() {
+    _availabilityRefresh?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -42,7 +60,11 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
         elevation: 0,
         title: const Text(
           'Katalog Papan Bunga',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
         actions: [
           IconButton(
@@ -57,18 +79,34 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           Container(
             color: AppColors.primary,
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
             child: TextField(
               controller: _searchCtrl,
               onChanged: catalogNotifier.setSearch,
-              style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 14,
+              ),
               decoration: InputDecoration(
                 hintText: 'Cari papan bunga...',
-                hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
-                prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
+                hintStyle: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 14,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: AppColors.textMuted,
+                ),
                 suffixIcon: _searchCtrl.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, color: AppColors.textMuted),
+                        icon: const Icon(
+                          Icons.clear,
+                          color: AppColors.textMuted,
+                        ),
                         onPressed: () {
                           _searchCtrl.clear();
                           catalogNotifier.setSearch('');
@@ -92,7 +130,9 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md, vertical: 8),
+                  horizontal: AppSpacing.md,
+                  vertical: 8,
+                ),
                 itemCount: categories.length + 1,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, i) {
@@ -105,13 +145,12 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                     );
                   }
                   final cat = categories[i - 1];
-                  final isActive =
-                      catalogState.filter.categoryId == cat.id;
+                  final isActive = catalogState.filter.categoryId == cat.id;
                   return _CategoryChip(
                     label: cat.name,
                     isActive: isActive,
-                    onTap: () => catalogNotifier.setCategory(
-                        isActive ? null : cat.id),
+                    onTap: () =>
+                        catalogNotifier.setCategory(isActive ? null : cat.id),
                   );
                 },
               ),
@@ -124,40 +163,39 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
             child: catalogState.isLoading
                 ? const LoadingWidget()
                 : catalogState.error != null
-                    ? app.CustomErrorWidget(
-                        message: catalogState.error!,
-                        onRetry: catalogNotifier.loadProducts,
-                      )
-                    : catalogState.products.isEmpty
-                        ? const EmptyWidget(
-                            message: 'Tidak ada papan bunga ditemukan',
-                            subMessage:
-                                'Coba ubah filter atau kata kunci pencarian',
-                          )
-                        : RefreshIndicator(
-                            onRefresh: catalogNotifier.loadProducts,
-                            color: AppColors.primary,
-                            child: GridView.builder(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                childAspectRatio: 0.62,
-                              ),
-                              itemCount: catalogState.products.length,
-                              itemBuilder: (context, i) {
-                                final product = catalogState.products[i];
-                                return ProductCard(
-                                  product: product,
-                                  onFavorite: () => ref
-                                      .read(favoritesProvider.notifier)
-                                      .toggleFavorite(product.id),
-                                );
-                              },
-                            ),
+                ? app.CustomErrorWidget(
+                    message: catalogState.error!,
+                    onRetry: catalogNotifier.loadProducts,
+                  )
+                : catalogState.products.isEmpty
+                ? const EmptyWidget(
+                    message: 'Tidak ada papan bunga ditemukan',
+                    subMessage: 'Coba ubah filter atau kata kunci pencarian',
+                  )
+                : RefreshIndicator(
+                    onRefresh: catalogNotifier.loadProducts,
+                    color: AppColors.primary,
+                    child: GridView.builder(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            childAspectRatio: 0.62,
                           ),
+                      itemCount: catalogState.products.length,
+                      itemBuilder: (context, i) {
+                        final product = catalogState.products[i];
+                        return ProductCard(
+                          product: product,
+                          onFavorite: () => ref
+                              .read(favoritesProvider.notifier)
+                              .toggleFavorite(product.id),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),

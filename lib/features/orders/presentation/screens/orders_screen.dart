@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -26,7 +27,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
   static const _tabs = [
     'Semua',
     'Menunggu',
-    'Diproses',
+    'Booking',
     'Selesai',
     'Dibatalkan',
   ];
@@ -55,7 +56,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
         elevation: 0,
         title: const Text(
           'Pesanan Saya',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
         bottom: TabBar(
           controller: _tabController,
@@ -74,45 +79,46 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
       body: bookingsState.isLoading
           ? const LoadingWidget()
           : bookingsState.bookings.isEmpty
-              ? const EmptyWidget(
-                  message: 'Belum Ada Pesanan',
-                  subMessage:
-                      'Mulai booking papan bunga pertama Anda sekarang',
-                  icon: Icons.receipt_long_outlined,
-                )
-              : TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _BookingList(bookings: bookingsState.bookings),
-                    _BookingList(
-                      bookings: bookingsState.bookings
-                          .where((b) =>
-                              b.status == BookingStatus.pendingPayment)
-                          .toList(),
-                    ),
-                    _BookingList(
-                      bookings: bookingsState.bookings
-                          .where((b) =>
-                              b.status == BookingStatus.confirmed ||
-                              b.status == BookingStatus.processing ||
-                              b.status == BookingStatus.ready)
-                          .toList(),
-                    ),
-                    _BookingList(
-                      bookings: bookingsState.bookings
-                          .where(
-                              (b) => b.status == BookingStatus.completed)
-                          .toList(),
-                    ),
-                    _BookingList(
-                      bookings: bookingsState.bookings
-                          .where((b) =>
-                              b.status == BookingStatus.cancelled ||
-                              b.status == BookingStatus.expired)
-                          .toList(),
-                    ),
-                  ],
+          ? const EmptyWidget(
+              message: 'Belum Ada Pesanan',
+              subMessage: 'Mulai booking papan bunga pertama Anda sekarang',
+              icon: Icons.receipt_long_outlined,
+            )
+          : TabBarView(
+              controller: _tabController,
+              children: [
+                _BookingList(bookings: bookingsState.bookings),
+                _BookingList(
+                  bookings: bookingsState.bookings
+                      .where((b) => b.status == BookingStatus.pendingPayment)
+                      .toList(),
                 ),
+                _BookingList(
+                  bookings: bookingsState.bookings
+                      .where(
+                        (b) =>
+                            b.status == BookingStatus.confirmed ||
+                            b.status == BookingStatus.processing ||
+                            b.status == BookingStatus.ready,
+                      )
+                      .toList(),
+                ),
+                _BookingList(
+                  bookings: bookingsState.bookings
+                      .where((b) => b.status == BookingStatus.completed)
+                      .toList(),
+                ),
+                _BookingList(
+                  bookings: bookingsState.bookings
+                      .where(
+                        (b) =>
+                            b.status == BookingStatus.cancelled ||
+                            b.status == BookingStatus.expired,
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
       bottomNavigationBar: AppBottomNav(
         currentIndex: 2,
         onTap: (i) {
@@ -133,21 +139,18 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
   }
 }
 
-class _BookingList extends StatelessWidget {
+class _BookingList extends ConsumerWidget {
   final List<Booking> bookings;
 
   const _BookingList({required this.bookings});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (bookings.isEmpty) {
-      return const EmptyWidget(
-        message: 'Tidak ada pesanan',
-        subMessage: '',
-      );
+      return const EmptyWidget(message: 'Tidak ada pesanan', subMessage: '');
     }
     return RefreshIndicator(
-      onRefresh: () async {},
+      onRefresh: () => ref.read(myBookingsProvider.notifier).loadBookings(),
       color: AppColors.primary,
       child: ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -159,7 +162,7 @@ class _BookingList extends StatelessWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends ConsumerWidget {
   final Booking booking;
 
   const _OrderCard({required this.booking});
@@ -184,10 +187,9 @@ class _OrderCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return GestureDetector(
-      onTap: () =>
-          context.push(RouteNames.orderDetailPath(booking.id)),
+      onTap: () => context.push(RouteNames.orderDetailPath(booking.id)),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surfaceWhite,
@@ -206,7 +208,9 @@ class _OrderCard extends StatelessWidget {
             // Header
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md, vertical: 10),
+                horizontal: AppSpacing.md,
+                vertical: 10,
+              ),
               decoration: const BoxDecoration(
                 border: Border(
                   bottom: BorderSide(color: AppColors.borderLight),
@@ -225,7 +229,9 @@ class _OrderCard extends StatelessWidget {
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: _statusColor(booking.status)
                           .withValues(alpha: 0.12),
@@ -262,8 +268,11 @@ class _OrderCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(Icons.calendar_today_outlined,
-                          size: 14, color: AppColors.textMuted),
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 14,
+                        color: AppColors.textMuted,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         DateFormatter.formatShort(booking.startDate),
@@ -289,9 +298,8 @@ class _OrderCard extends StatelessWidget {
                       width: double.infinity,
                       height: 36,
                       child: ElevatedButton(
-                        onPressed: () => context.push(
-                          RouteNames.paymentPath(booking.id),
-                        ),
+                        onPressed: () =>
+                            context.push(RouteNames.paymentPath(booking.id)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.statusError,
                           foregroundColor: Colors.white,
@@ -303,7 +311,30 @@ class _OrderCard extends StatelessWidget {
                         child: const Text(
                           'Bayar Sekarang',
                           style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (booking.status == BookingStatus.confirmed ||
+                      booking.status == BookingStatus.processing ||
+                      booking.status == BookingStatus.ready) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 42,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _completeBooking(context, ref),
+                        icon: const Icon(Icons.task_alt_outlined, size: 18),
+                        label: const Text('Selesai Booking'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.primary),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
+                          ),
                         ),
                       ),
                     ),
@@ -315,5 +346,44 @@ class _OrderCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _completeBooking(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Selesaikan booking?'),
+        content: const Text(
+          'Konfirmasi bahwa acara selesai dan papan bunga sudah siap dikembalikan. Admin akan diberi tahu, lalu produk dapat dipesan kembali.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Kembali'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Selesai Booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(myBookingsProvider.notifier).completeBooking(booking.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Booking selesai. Admin sudah diberi tahu.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Booking belum dapat diselesaikan: $error')),
+        );
+      }
+    }
   }
 }

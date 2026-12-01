@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../router/route_names.dart';
 import '../theme/app_colors.dart';
 
-/// Compact taskbar for the five most-used admin pages.
+/// Compact taskbar for the admin's primary pages.
 class AdminBottomNav extends StatelessWidget {
   final int currentIndex;
 
@@ -31,6 +31,7 @@ class AdminBottomNav extends StatelessWidget {
       icon: Icons.people_outline,
       route: RouteNames.adminCustomers,
     ),
+    (label: 'Ulasan', icon: Icons.star_outline, route: RouteNames.adminReviews),
     (
       label: 'Laporan',
       icon: Icons.bar_chart_outlined,

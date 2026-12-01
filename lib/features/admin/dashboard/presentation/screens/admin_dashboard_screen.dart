@@ -126,8 +126,8 @@ class AdminDashboardScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -238,66 +238,65 @@ class AdminDashboardScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.borderLight),
-                  ),
-                  child: recentBookings.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Belum ada pesanan terbaru',
-                            style: TextStyle(color: AppColors.textMuted),
-                          ),
-                        )
-                      : ListView.separated(
-                          physics: const ClampingScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          itemCount: recentBookings.length,
-                          separatorBuilder: (_, _) => const Divider(
-                            height: 1,
-                            color: AppColors.borderLight,
-                          ),
-                          itemBuilder: (context, i) {
-                            final booking = recentBookings[i];
-                            return ListTile(
-                              dense: true,
-                              leading: const CircleAvatar(
-                                radius: 17,
-                                backgroundColor: AppColors.background,
-                                child: Icon(
-                                  LucideIcons.package,
-                                  size: 16,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              title: Text(
-                                booking.productName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${booking.customerName} · ${booking.bookingCode}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 10.5),
-                              ),
-                              trailing: const Icon(
-                                LucideIcons.chevronRight,
-                                size: 17,
-                                color: AppColors.textMuted,
-                              ),
-                              onTap: () => context.go(RouteNames.adminPayments),
-                            );
-                          },
-                        ),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderLight),
                 ),
+                child: recentBookings.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Belum ada pesanan terbaru',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: EdgeInsets.zero,
+                        itemCount: recentBookings.length,
+                        separatorBuilder: (_, _) => const Divider(
+                          height: 1,
+                          color: AppColors.borderLight,
+                        ),
+                        itemBuilder: (context, i) {
+                          final booking = recentBookings[i];
+                          return ListTile(
+                            dense: true,
+                            leading: const CircleAvatar(
+                              radius: 17,
+                              backgroundColor: AppColors.background,
+                              child: Icon(
+                                LucideIcons.package,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            title: Text(
+                              booking.productName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${booking.customerName} · ${booking.bookingCode}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10.5),
+                            ),
+                            trailing: const Icon(
+                              LucideIcons.chevronRight,
+                              size: 17,
+                              color: AppColors.textMuted,
+                            ),
+                            onTap: () => context.go(RouteNames.adminPayments),
+                          );
+                        },
+                      ),
               ),
             ],
           ),

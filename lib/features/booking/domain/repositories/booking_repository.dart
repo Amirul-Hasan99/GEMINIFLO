@@ -7,6 +7,7 @@ abstract class BookingRepository {
   Future<void> deleteBooking(String id);
   Future<void> updateBookingStatus(String id, BookingStatus status);
   Future<void> markReturned(String id);
+  Future<void> completeBooking(String id);
   Future<Booking> createBooking({
     required String productId,
     required DateTime startDate,
@@ -15,6 +16,8 @@ abstract class BookingRepository {
     required String customerPhone,
     required String eventAddress,
     required String eventMessage,
+    String eventStartTime = '08:00',
+    String eventEndTime = '17:00',
     String? notes,
     required bool withDelivery,
     required bool withInstallation,

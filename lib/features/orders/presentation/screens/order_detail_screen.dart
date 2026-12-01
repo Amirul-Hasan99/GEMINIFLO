@@ -95,6 +95,10 @@ class OrderDetailScreen extends ConsumerWidget {
                   'Tanggal Acara',
                   DateFormatter.formatFull(booking.startDate),
                 ),
+                _DetailRow(
+                  'Jam Acara',
+                  '${booking.eventStartTime}–${booking.eventEndTime}',
+                ),
                 _DetailRow('Nama Pemesan', booking.customerName),
                 _DetailRow('No. HP', booking.customerPhone),
                 _DetailRow('Alamat', booking.eventAddress),
@@ -167,6 +171,19 @@ class OrderDetailScreen extends ConsumerWidget {
                 bookingId: booking.id,
                 productId: booking.productId,
               ),
+
+            if (booking.status == BookingStatus.confirmed ||
+                booking.status == BookingStatus.processing ||
+                booking.status == BookingStatus.ready) ...[
+              AppButton(
+                text: 'Selesai Booking',
+                type: ButtonType.outlined,
+                icon: const Icon(Icons.task_alt_outlined, size: 18),
+                onPressed: () => _completeBooking(context, ref, booking.id),
+                width: double.infinity,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
 
             // CTAs
             if (booking.status == BookingStatus.pendingPayment) ...[
@@ -241,6 +258,50 @@ class OrderDetailScreen extends ConsumerWidget {
     if (confirmed == true) {
       await ref.read(myBookingsProvider.notifier).cancelBooking(id);
       if (context.mounted) context.pop();
+    }
+  }
+
+  Future<void> _completeBooking(
+    BuildContext context,
+    WidgetRef ref,
+    String id,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Selesaikan booking?'),
+        content: const Text(
+          'Pastikan acara sudah selesai dan papan bunga siap dikembalikan. Admin akan diberi tahu dan produk dapat dipesan kembali.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Kembali'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Selesaikan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(myBookingsProvider.notifier).completeBooking(id);
+      ref.invalidate(bookingReviewProvider(id));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Booking selesai. Admin sudah diberi tahu.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Booking belum dapat diselesaikan: $error')),
+        );
+      }
     }
   }
 

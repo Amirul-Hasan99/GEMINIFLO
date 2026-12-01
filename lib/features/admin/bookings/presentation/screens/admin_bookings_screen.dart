@@ -268,7 +268,7 @@ class _AdminBookingCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  DateFormatter.formatShort(booking.startDate),
+                  '${DateFormatter.formatShort(booking.startDate)} · ${booking.eventStartTime}–${booking.eventEndTime}',
                   style: const TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 12,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -86,12 +87,15 @@ class BookingConfirmationScreen extends StatelessWidget {
                   'Tanggal Acara',
                   DateFormatter.formatFull(booking.startDate),
                 ),
+                _InfoItem(
+                  'Jam Acara',
+                  '${booking.eventStartTime}–${booking.eventEndTime}',
+                ),
                 _InfoItem('Nama Pemesan', booking.customerName),
                 _InfoItem('Nomor HP', booking.customerPhone),
                 _InfoItem('Alamat', booking.eventAddress),
                 _InfoItem('Tulisan Pita', booking.eventMessage),
-                if (booking.notes != null)
-                  _InfoItem('Catatan', booking.notes!),
+                if (booking.notes != null) _InfoItem('Catatan', booking.notes!),
                 _InfoItem(
                   'Metode Penyerahan',
                   booking.withDelivery
@@ -105,8 +109,10 @@ class BookingConfirmationScreen extends StatelessWidget {
             _InfoCard(
               title: 'Rincian Harga',
               items: [
-                _InfoItem('Sewa Papan (24 Jam)',
-                    CurrencyFormatter.formatIDR(booking.subtotal)),
+                _InfoItem(
+                  'Sewa Papan (24 Jam)',
+                  CurrencyFormatter.formatIDR(booking.subtotal),
+                ),
                 _InfoItem(
                   'Pengiriman & Antar-Jemput',
                   booking.withDelivery
@@ -115,9 +121,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                 ),
                 _InfoItem(
                   'Pemasangan di Venue',
-                  booking.withDelivery
-                      ? 'Gratis (Termasuk)'
-                      : 'Mandiri (Rp 0)',
+                  booking.withDelivery ? 'Gratis (Termasuk)' : 'Mandiri (Rp 0)',
                 ),
               ],
               footer: Row(
@@ -150,13 +154,18 @@ class BookingConfirmationScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.statusWarningBg,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.statusWarning.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: AppColors.statusWarning.withValues(alpha: 0.3),
+                ),
               ),
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline,
-                      color: AppColors.statusWarning, size: 18),
+                  Icon(
+                    Icons.info_outline,
+                    color: AppColors.statusWarning,
+                    size: 18,
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -175,9 +184,7 @@ class BookingConfirmationScreen extends StatelessWidget {
 
             AppButton(
               text: 'Lanjut ke Pembayaran',
-              onPressed: () => context.go(
-                RouteNames.paymentPath(booking.id),
-              ),
+              onPressed: () => context.go(RouteNames.paymentPath(booking.id)),
               width: double.infinity,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -228,34 +235,36 @@ class _InfoCard extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               children: [
-                ...items.map((item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 120,
-                            child: Text(
-                              item.label,
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 12,
-                              ),
+                ...items.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          child: Text(
+                            item.label,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
                             ),
                           ),
-                          Expanded(
-                            child: Text(
-                              item.value,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            item.value,
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ],
-                      ),
-                    )),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (footer != null) ...[
                   const Divider(color: AppColors.borderLight),
                   footer!,

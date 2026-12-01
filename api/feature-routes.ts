@@ -122,7 +122,7 @@ export async function productAvailability(req: any, res: any, sql: any, productI
   const end = new Date(String(req.query.end_date ?? ''));
   if (!Number.isFinite(start.valueOf()) || !Number.isFinite(end.valueOf()) || end <= start) return res.status(400).json({ success: false, message: 'Rentang tanggal tidak valid.' });
   const excludeId = String(req.query.exclude_booking_id ?? '') || null;
-  const result = await sql.query(`SELECT p.stock,p.stock_available,GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-COUNT(b.id)::int) AS available FROM products p LEFT JOIN bookings b ON b.product_id=p.id AND b.returned_at IS NULL AND b.start_date < $3 AND b.end_date > $2 AND ($4::text IS NULL OR b.id<>$4) AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())) WHERE p.id=$1 AND p.is_active AND p.is_available GROUP BY p.id`, [productId, start, end, excludeId]);
+  const result = await sql.query(`SELECT p.stock,p.stock_available,GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-COUNT(b.id)::int) AS available FROM products p LEFT JOIN bookings b ON b.product_id=p.id AND b.returned_at IS NULL AND ($2::text IS NULL OR b.id<>$2) AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())) WHERE p.id=$1 AND p.is_active AND p.is_available GROUP BY p.id`, [productId, excludeId]);
   if (!result.rows[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
   const available = Number(result.rows[0].available);
   return res.status(200).json({ success: true, data: { available, is_available: available > 0 } });
@@ -136,9 +136,9 @@ export async function catalogProducts(req: any, res: any, sql: any, adminView = 
   if (req.query.category_id) { args.push(req.query.category_id); filters.push(`p.category_id=$${args.length}`); }
   if (req.query.search) { args.push(`%${req.query.search}%`); filters.push(`(p.name ILIKE $${args.length} OR p.sku ILIKE $${args.length} OR p.category_name ILIKE $${args.length})`); }
   const order = req.query.sort_by === 'price_asc' ? 'p.price ASC' : req.query.sort_by === 'price_desc' ? 'p.price DESC' : 'p.created_at DESC,p.id ASC';
-  const expression = `(SELECT COUNT(*)::int FROM bookings b WHERE b.product_id=p.id AND b.returned_at IS NULL AND b.start_date<=NOW() AND b.end_date>NOW() AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())))`;
+  const expression = `(SELECT COUNT(*)::int FROM bookings b WHERE b.product_id=p.id AND b.returned_at IS NULL AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())))`;
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-  const result = await sql.query(`SELECT p.*,GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-${expression})::int AS stock_available,CASE WHEN GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-${expression})<=0 THEN 'unavailable' WHEN GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-${expression})<COALESCE(p.stock,p.stock_available) THEN 'limited' ELSE 'available' END AS availability_status FROM products p ${where} ORDER BY ${order}`, args);
+  const result = await sql.query(`SELECT p.*,GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-${expression})::int AS stock_available,CASE WHEN GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-${expression})<=0 THEN 'unavailable' ELSE 'available' END AS availability_status FROM products p ${where} ORDER BY ${order}`, args);
   if (productId) return result.rows[0] ? res.status(200).json({ product: result.rows[0] }) : res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
   return res.status(200).json({ products: result.rows });
 }
@@ -165,7 +165,7 @@ export async function bookingReview(req: any, res: any, sql: any, bookingId: str
 export async function listReviews(req: any, res: any, sql: any, productId?: string) {
   const args = productId ? [productId] : [];
   const where = productId ? 'WHERE r.product_id=$1' : '';
-  const result = await sql.query(`SELECT r.id,r.booking_id,r.product_id,r.rating,r.comment,r.created_at,u.name AS customer_name,p.name AS product_name FROM reviews r JOIN users u ON u.id=r.user_id LEFT JOIN products p ON p.id=r.product_id ${where} ORDER BY r.created_at DESC LIMIT 200`, args);
+  const result = await sql.query(`SELECT r.id,r.booking_id,r.product_id,r.rating,r.comment,r.created_at,u.name AS customer_name,p.name AS product_name,p.image_urls[1] AS product_image_url FROM reviews r JOIN users u ON u.id=r.user_id LEFT JOIN products p ON p.id=r.product_id ${where} ORDER BY r.created_at DESC LIMIT 200`, args);
   return res.status(200).json({ success: true, data: { reviews: result.rows } });
 }
 
@@ -191,13 +191,16 @@ export async function createBooking(req: any, res: any, sql: any, user: any) {
   const productId = String(d.product_id ?? '').trim();
   const start = new Date(String(d.start_date ?? ''));
   const end = new Date(String(d.end_date ?? ''));
-  if (!productId || !Number.isFinite(start.valueOf()) || !Number.isFinite(end.valueOf()) || end <= start) return res.status(400).json({ success: false, message: 'Produk dan rentang tanggal booking wajib valid.' });
+  const eventStartTime = String(d.event_start_time ?? '08:00').trim();
+  const eventEndTime = String(d.event_end_time ?? '17:00').trim();
+  const validTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!productId || !Number.isFinite(start.valueOf()) || !Number.isFinite(end.valueOf()) || end <= start || !validTime(eventStartTime) || !validTime(eventEndTime) || eventEndTime <= eventStartTime) return res.status(400).json({ success: false, message: 'Produk, rentang tanggal, dan jam acara wajib valid.' });
   const client = await sql.connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
     const product = (await client.query('SELECT id,name,price,stock,stock_available FROM products WHERE id=$1 AND is_active AND is_available FOR UPDATE', [productId])).rows[0];
     if (!product) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'Produk tidak tersedia.' }); }
-    const active = (await client.query(`SELECT COUNT(*)::int AS count FROM bookings WHERE product_id=$1 AND returned_at IS NULL AND start_date<$3 AND end_date>$2 AND (booking_status IN ('confirmed','processing','ready','completed') OR (booking_status='pending_payment' AND payment_deadline>NOW()))`, [productId, start, end])).rows[0];
+    const active = (await client.query(`SELECT COUNT(*)::int AS count FROM bookings WHERE product_id=$1 AND returned_at IS NULL AND (booking_status IN ('confirmed','processing','ready','completed') OR (booking_status='pending_payment' AND payment_deadline>NOW()))`, [productId])).rows[0];
     const capacity = Math.max(0, Math.min(Number(product.stock ?? product.stock_available), Number(product.stock_available ?? product.stock)));
     if (Number(active.count) >= capacity) { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'Papan bunga sudah dipesan pada tanggal tersebut.' }); }
     const bookingId = `BKG-${randomUUID()}`;
@@ -209,10 +212,10 @@ export async function createBooking(req: any, res: any, sql: any, user: any) {
     const address = String(d.event_address ?? '').trim();
     const message = String(d.event_message ?? '').trim();
     if (!customerName || !customerPhone || !address || !message) { await client.query('ROLLBACK'); return res.status(400).json({ success: false, message: 'Nama, telepon, alamat acara, dan pesan wajib diisi.' }); }
-    await client.query(`INSERT INTO bookings(id,booking_code,user_id,product_id,product_name,start_date,end_date,customer_name,customer_phone,event_address,event_message,notes,with_delivery,with_installation,subtotal,total_amount,booking_status,payment_deadline) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15,'pending_payment',NOW()+INTERVAL '24 hours')`, [bookingId, bookingCode, user.id, productId, product.name, start, end, customerName, customerPhone, address, message, d.notes ?? null, d.with_delivery !== false, d.with_installation !== false, amount]);
+    await client.query(`INSERT INTO bookings(id,booking_code,user_id,product_id,product_name,start_date,end_date,event_start_time,event_end_time,customer_name,customer_phone,event_address,event_message,notes,with_delivery,with_installation,subtotal,total_amount,booking_status,payment_deadline) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17,'pending_payment',NOW()+INTERVAL '24 hours')`, [bookingId, bookingCode, user.id, productId, product.name, start, end, eventStartTime, eventEndTime, customerName, customerPhone, address, message, d.notes ?? null, d.with_delivery !== false, d.with_installation !== false, amount]);
     const booking = (await client.query(`${'SELECT b.*,u.username AS customer_username,u.email AS customer_email,p.image_urls[1] AS product_image_url FROM bookings b JOIN users u ON u.id=b.user_id LEFT JOIN products p ON p.id=b.product_id'} WHERE b.id=$1`, [bookingId])).rows[0];
     await client.query('COMMIT');
-    return res.status(201).json({ success: true, message: 'Booking berhasil dibuat.', data: { booking: booking ? { id: booking.id, bookingCode: booking.booking_code, customerId: booking.user_id, user_id: booking.user_id, productId: booking.product_id, productName: booking.product_name, productImageUrl: booking.product_image_url, startDate: booking.start_date, endDate: booking.end_date, customerName: booking.customer_name, customerPhone: booking.customer_phone, customerEmail: booking.customer_email, customerUsername: booking.customer_username, eventAddress: booking.event_address, eventMessage: booking.event_message, notes: booking.notes, withDelivery: booking.with_delivery, withInstallation: booking.with_installation, subtotal: Number(booking.subtotal), deliveryFee: Number(booking.delivery_fee), installationFee: Number(booking.installation_fee), total: Number(booking.total_amount), bookingStatus: booking.booking_status, status: booking.booking_status, paymentDeadline: booking.payment_deadline, returnedAt: booking.returned_at, createdAt: booking.created_at } : null } });
+    return res.status(201).json({ success: true, message: 'Booking berhasil dibuat.', data: { booking: booking ? { id: booking.id, bookingCode: booking.booking_code, customerId: booking.user_id, user_id: booking.user_id, productId: booking.product_id, productName: booking.product_name, productImageUrl: booking.product_image_url, startDate: booking.start_date, endDate: booking.end_date, eventStartTime: booking.event_start_time, eventEndTime: booking.event_end_time, customerName: booking.customer_name, customerPhone: booking.customer_phone, customerEmail: booking.customer_email, customerUsername: booking.customer_username, eventAddress: booking.event_address, eventMessage: booking.event_message, notes: booking.notes, withDelivery: booking.with_delivery, withInstallation: booking.with_installation, subtotal: Number(booking.subtotal), deliveryFee: Number(booking.delivery_fee), installationFee: Number(booking.installation_fee), total: Number(booking.total_amount), bookingStatus: booking.booking_status, status: booking.booking_status, paymentDeadline: booking.payment_deadline, returnedAt: booking.returned_at, createdAt: booking.created_at } : null } });
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { /* transaction may already be closed */ }
     throw error;

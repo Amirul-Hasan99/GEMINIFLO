@@ -38,6 +38,8 @@ class BookingNeonDataSource {
     required String customerPhone,
     required String eventAddress,
     required String eventMessage,
+    String eventStartTime = '08:00',
+    String eventEndTime = '17:00',
     String? notes,
     required bool withDelivery,
     required bool withInstallation,
@@ -52,6 +54,8 @@ class BookingNeonDataSource {
         'customer_phone': customerPhone,
         'event_address': eventAddress,
         'event_message': eventMessage,
+        'event_start_time': eventStartTime,
+        'event_end_time': eventEndTime,
         'notes': notes,
         'with_delivery': withDelivery,
         'with_installation': withInstallation,
@@ -79,6 +83,8 @@ class BookingNeonDataSource {
       );
   Future<void> markReturned(String id) async =>
       _client.post(ApiConstants.adminBookingReturn(id));
+  Future<void> completeBooking(String id) async =>
+      _client.post(ApiConstants.bookingComplete(id));
   Future<void> cancelBooking(String id, {String? reason}) async =>
       _client.post(ApiConstants.bookingCancel(id), data: {'reason': reason});
   Future<void> deleteBooking(String id) async =>
@@ -98,6 +104,10 @@ class BookingNeonDataSource {
     customerPhone: '${j['customerPhone'] ?? j['customer_phone'] ?? ''}',
     eventAddress: '${j['eventAddress'] ?? j['event_address'] ?? ''}',
     eventMessage: '${j['eventMessage'] ?? j['event_message'] ?? ''}',
+    eventStartTime: '${j['eventStartTime'] ?? j['event_start_time'] ?? '08:00'}'
+        .substring(0, 5),
+    eventEndTime: '${j['eventEndTime'] ?? j['event_end_time'] ?? '17:00'}'
+        .substring(0, 5),
     notes: j['notes']?.toString(),
     startDate: DateTime.parse('${j['startDate'] ?? j['start_date']}').toLocal(),
     endDate: DateTime.parse('${j['endDate'] ?? j['end_date']}').toLocal(),
@@ -132,6 +142,8 @@ class BookingNeonDataSource {
     'customer_phone': b.customerPhone,
     'event_address': b.eventAddress,
     'event_message': b.eventMessage,
+    'event_start_time': b.eventStartTime,
+    'event_end_time': b.eventEndTime,
     'notes': b.notes,
     'with_delivery': b.withDelivery,
     'with_installation': b.withInstallation,

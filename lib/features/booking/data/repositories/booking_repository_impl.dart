@@ -21,6 +21,8 @@ class BookingRepositoryImpl implements BookingRepository {
   @override
   Future<void> markReturned(String id) => remote.markReturned(id);
   @override
+  Future<void> completeBooking(String id) => remote.completeBooking(id);
+  @override
   Future<void> cancelBooking(String id, {String? reason}) =>
       remote.cancelBooking(id, reason: reason);
   @override
@@ -32,6 +34,8 @@ class BookingRepositoryImpl implements BookingRepository {
     required String customerPhone,
     required String eventAddress,
     required String eventMessage,
+    String eventStartTime = '08:00',
+    String eventEndTime = '17:00',
     String? notes,
     required bool withDelivery,
     required bool withInstallation,
@@ -45,6 +49,8 @@ class BookingRepositoryImpl implements BookingRepository {
     customerPhone: customerPhone,
     eventAddress: eventAddress,
     eventMessage: eventMessage,
+    eventStartTime: eventStartTime,
+    eventEndTime: eventEndTime,
     notes: notes,
     withDelivery: withDelivery,
     withInstallation: withInstallation,

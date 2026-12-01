@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,8 +19,13 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isBooked =
+        product.availabilityStatus == 'unavailable' ||
+        product.stockAvailable <= 0;
     return GestureDetector(
-      onTap: () => context.push(RouteNames.productDetailPath(product.id)),
+      onTap: isBooked
+          ? null
+          : () => context.push(RouteNames.productDetailPath(product.id)),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surfaceWhite,
@@ -42,15 +49,27 @@ class ProductCard extends StatelessWidget {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(13),
                   ),
-                  child: Container(
-                    height: 140,
-                    width: double.infinity,
-                    color: AppColors.surfaceElevated,
-                    child: product.imageUrls.isNotEmpty
-                        ? ProductImage(source: product.imageUrls.first)
-                        : _PlaceholderImage(category: product.categoryName),
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(
+                      sigmaX: isBooked ? 1.1 : 0,
+                      sigmaY: isBooked ? 1.1 : 0,
+                    ),
+                    child: Container(
+                      height: 140,
+                      width: double.infinity,
+                      color: AppColors.surfaceElevated,
+                      child: product.imageUrls.isNotEmpty
+                          ? ProductImage(source: product.imageUrls.first)
+                          : _PlaceholderImage(category: product.categoryName),
+                    ),
                   ),
                 ),
+                if (isBooked)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                  ),
                 // Availability badge
                 Positioned(
                   top: 8,
@@ -71,7 +90,7 @@ class ProductCard extends StatelessWidget {
                           : Colors.white,
                       size: 20,
                     ),
-                    onPressed: onFavorite,
+                    onPressed: isBooked ? null : onFavorite,
                   ),
                 ),
               ],
@@ -143,7 +162,7 @@ class ProductCard extends StatelessWidget {
                     width: double.infinity,
                     height: 32,
                     child: ElevatedButton(
-                      onPressed: product.availabilityStatus == 'unavailable'
+                      onPressed: isBooked
                           ? null
                           : () => context.push(
                               RouteNames.productDetailPath(product.id),
@@ -157,8 +176,8 @@ class ProductCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text(
-                        'Lihat Detail',
+                      child: Text(
+                        isBooked ? 'Sudah di booking' : 'Lihat Detail',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,

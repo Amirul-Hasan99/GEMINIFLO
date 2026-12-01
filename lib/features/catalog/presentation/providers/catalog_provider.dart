@@ -83,8 +83,11 @@ class CatalogNotifier extends Notifier<CatalogState> {
     return const CatalogState();
   }
 
-  Future<void> loadProducts() async {
-    state = state.copyWith(isLoading: true, error: null);
+  Future<void> loadProducts({bool silent = false}) async {
+    state = state.copyWith(
+      isLoading: !silent || state.products.isEmpty,
+      error: null,
+    );
     try {
       final repo = ref.read(catalogRepositoryProvider);
       final products = await repo.getProducts(
@@ -95,7 +98,10 @@ class CatalogNotifier extends Notifier<CatalogState> {
       );
       state = state.copyWith(products: products, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: silent && state.products.isNotEmpty ? null : e.toString(),
+      );
     }
   }
 

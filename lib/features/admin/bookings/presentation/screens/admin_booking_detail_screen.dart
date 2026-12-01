@@ -96,6 +96,10 @@ class AdminBookingDetailScreen extends ConsumerWidget {
                 _Row('Produk', booking.productName),
                 _Row('Tanggal', DateFormatter.formatFull(booking.startDate)),
                 _Row(
+                  'Jam Acara',
+                  '${booking.eventStartTime}–${booking.eventEndTime}',
+                ),
+                _Row(
                   'Pengembalian',
                   booking.returnedAt == null
                       ? 'Belum dicatat'

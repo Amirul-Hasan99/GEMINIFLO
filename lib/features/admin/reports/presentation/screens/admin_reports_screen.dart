@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../../core/router/route_names.dart';
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/utils/currency_formatter.dart';
 import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../core/widgets/empty_widget.dart';
@@ -38,7 +37,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
       return Scaffold(
         backgroundColor: AppColors.background,
         appBar: _buildAppBar(context, [], 0, {}),
-        bottomNavigationBar: const AdminBottomNav(currentIndex: 4),
+        bottomNavigationBar: const AdminBottomNav(currentIndex: 5),
         body: const LoadingWidget(),
       );
     }
@@ -154,7 +153,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
         totalOmzet,
         categoryCounts,
       ),
-      bottomNavigationBar: const AdminBottomNav(currentIndex: 4),
+      bottomNavigationBar: const AdminBottomNav(currentIndex: 5),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         child: Column(

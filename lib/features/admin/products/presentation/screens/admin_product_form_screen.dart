@@ -38,7 +38,6 @@ class _AdminProductFormScreenState
 
   String _selectedCategoryId = '7';
   String _selectedCategoryName = 'Papan Bunga';
-  String _availabilityStatus = 'available';
   bool _isSaving = false;
   bool _isInitialLoaded = false;
   String? _existingImageUrl;
@@ -56,12 +55,6 @@ class _AdminProductFormScreenState
     {'id': '5', 'name': 'Wisuda'},
     {'id': '6', 'name': 'Promosi'},
     {'id': '7', 'name': 'Papan Bunga'},
-  ];
-
-  static const _statuses = [
-    {'value': 'available', 'label': 'Tersedia'},
-    {'value': 'limited', 'label': 'Stok Terbatas'},
-    {'value': 'unavailable', 'label': 'Habis / Disewa'},
   ];
 
   @override
@@ -96,7 +89,6 @@ class _AdminProductFormScreenState
       _stockCtrl.text = product.stockTotal.toString();
       _selectedCategoryId = product.categoryId;
       _selectedCategoryName = product.categoryName;
-      _availabilityStatus = product.availabilityStatus;
       if (product.imageUrls.isNotEmpty) {
         _existingImageUrl = product.imageUrls.first;
         _imageUrlCtrl.text = product.imageUrls.first;
@@ -246,7 +238,7 @@ class _AdminProductFormScreenState
           stockTotal: stock,
           stockAvailable: stock,
           isActive: true,
-          availabilityStatus: _availabilityStatus,
+          availabilityStatus: 'available',
         );
         final saved = await ref
             .read(catalogProvider.notifier)
@@ -272,7 +264,7 @@ class _AdminProductFormScreenState
           stockTotal: stock,
           stockAvailable: stock,
           isActive: true,
-          availabilityStatus: _availabilityStatus,
+          availabilityStatus: 'available',
         );
         final saved = await ref
             .read(catalogProvider.notifier)
@@ -611,66 +603,11 @@ class _AdminProductFormScreenState
               ),
               const SizedBox(height: AppSpacing.md),
 
-              // Stock & Availability
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildField(
-                      'Total Stok Unit',
-                      _stockCtrl,
-                      keyboardType: TextInputType.number,
-                      hintText: 'cth: 5',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Status Ketersediaan',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceWhite,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              isExpanded: true,
-                              value: _availabilityStatus,
-                              items: _statuses.map((s) {
-                                return DropdownMenuItem<String>(
-                                  value: s['value'],
-                                  child: Text(
-                                    s['label']!,
-                                    style: const TextStyle(
-                                      color: AppColors.textPrimary,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() => _availabilityStatus = val);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              _buildField(
+                'Total Stok Unit',
+                _stockCtrl,
+                keyboardType: TextInputType.number,
+                hintText: 'cth: 5',
               ),
               const SizedBox(height: AppSpacing.md),
 
