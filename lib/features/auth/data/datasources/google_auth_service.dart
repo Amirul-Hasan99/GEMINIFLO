@@ -15,9 +15,9 @@ class GoogleAuthService {
 
   String get _emailApiKey {
     final value = FirebaseClientConfig.webApiKey;
-    if (value.isEmpty) {
+    if (!RegExp(r'^AIza[A-Za-z0-9_-]{35}$').hasMatch(value)) {
       throw StateError(
-        'FIREBASE_WEB_API_KEY belum diisi. Jalankan build melalui scripts/flutter_web.mjs.',
+        'Firebase API key web tidak valid. Build ulang dengan npm run web:build agar key dibaca dari google-services.json.',
       );
     }
     return value;

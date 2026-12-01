@@ -11,7 +11,14 @@ const firebaseConfig = JSON.parse(
   readFileSync('android/app/google-services.json', 'utf8'),
 );
 const apiKey = firebaseConfig.client?.[0]?.api_key?.[0]?.current_key;
-if (!apiKey) throw new Error('current_key tidak ditemukan di google-services.json.');
+if (!/^AIza[A-Za-z0-9_-]{35}$/.test(apiKey ?? '')) {
+  throw new Error(
+    'Firebase API key web tidak valid di google-services.json. Build harus memakai key Firebase yang sebenarnya, bukan placeholder.',
+  );
+}
+if (firebaseConfig.project_info?.project_id !== 'geminiflo-3d7f0') {
+  throw new Error('google-services.json bukan milik proyek Firebase GEMINIFLO.');
+}
 
 const flutterArgs = mode === 'run'
   ? [
