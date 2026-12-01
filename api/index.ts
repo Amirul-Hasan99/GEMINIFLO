@@ -158,6 +158,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const u=await auth(req);
+    if (root === 'bookings' && a && method === 'DELETE') {
+      if (!u) return fail(res, 401, 'Sesi masuk tidak valid.');
+      const deleted = await deleteBookingAndHistory(sql, a, u);
+      return deleted ? ok(res, null) : fail(res, 404, 'Booking tidak ditemukan.');
+    }
     if (root==='account' && method==='DELETE') {
       if (!u) return fail(res,401,'Sesi masuk tidak valid. Silakan masuk kembali.');
       if (u.role !== 'user') return fail(res,403,'Penghapusan mandiri hanya tersedia untuk akun pelanggan.');
@@ -201,6 +206,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if(root==='payments'&&a&&b==='proof'&&method==='POST'){if(!u)return fail(res,401,'Sesi masuk tidak valid.');const proof=val(body(req),'proof');if(!proof.startsWith('data:image/')||proof.length>8*1024*1024)return fail(res,400,'Bukti harus berupa gambar maksimal 6 MB.');const {rows}=await sql.query(`UPDATE payments SET proof_url=$1,status='pending',created_at=NOW() WHERE (id=$2 OR booking_id=$2) AND user_id=$3 AND status IN ('unpaid','pending','rejected') RETURNING booking_id`,[proof,a,u.id]);if(!rows[0])return fail(res,404,'Pembayaran tidak ditemukan atau sudah diverifikasi.');await sql.query(`UPDATE bookings SET booking_status='pending_payment' WHERE id=$1`,[rows[0].booking_id]);const p=(await sql.query(`${paymentSelect} WHERE p.booking_id=$1`,[rows[0].booking_id])).rows[0];return ok(res,{payment:paymentJson(p)});}
 
     if (root==='admin') {const au=await admin(req,res);if(!au)return;
+      if (a === 'bookings' && b && method === 'DELETE') {
+        const deleted = await deleteBookingAndHistory(sql, b, au);
+        return deleted ? ok(res, null) : fail(res, 404, 'Booking tidak ditemukan.');
+      }
       if(a==='bookings'){if(method==='GET'&&!b){const {rows}=await sql.query(`${bookingSelect} ORDER BY b.created_at DESC`);return ok(res,{bookings:rows.map(bookingJson)});}if(b&&c==='status'&&method==='PUT'){const d=body(req),{rows}=await sql.query(`UPDATE bookings SET booking_status=$1 WHERE id=$2 RETURNING *`,[val(d,'status'),b]);return rows[0]?ok(res,{booking:bookingJson(rows[0])}):fail(res,404,'Booking tidak ditemukan.');}if(b&&method==='DELETE'){const x=await sql.query(`DELETE FROM bookings WHERE id=$1`,[b]);return x.rowCount?ok(res,null):fail(res,404,'Booking tidak ditemukan.');}if(b&&method==='PUT'){const d=body(req);const status=val(d,'status',val(d,'booking_status'));const {rows}=await sql.query(`UPDATE bookings SET booking_status=$1 WHERE id=$2 RETURNING *`,[status,b]);if(!rows[0])return fail(res,404,'Booking tidak ditemukan.');return ok(res,{booking:bookingJson(rows[0])});}}
       if(a==='customers'){if(method==='GET'&&!b){const {rows}=await sql.query(`SELECT u.id,u.name,u.email,u.phone,u.created_at,COUNT(DISTINCT b.id)::int AS total_bookings,COALESCE(SUM(b.total_amount) FILTER(WHERE b.booking_status<>'cancelled'),0) AS total_spent FROM users u LEFT JOIN bookings b ON b.user_id=u.id WHERE u.role='user' GROUP BY u.id ORDER BY u.created_at DESC`);return ok(res,{customers:rows.map(x=>({id:x.id,name:x.name,email:x.email,phone:x.phone,totalBookings:x.total_bookings,totalSpent:Number(x.total_spent),joinDate:x.created_at}))});}if(method==='DELETE'&&b){const x=await sql.query(`DELETE FROM users WHERE id=$1 AND role='user'`,[b]);return x.rowCount?ok(res,null):fail(res,404,'Pelanggan tidak ditemukan.');}}
       if(a==='payments'){if(method==='GET'&&!b){const {rows}=await sql.query(`${paymentSelect} WHERE p.proof_url IS NOT NULL ORDER BY p.created_at DESC`);return ok(res,{payments:rows.map(paymentJson)});}if(method==='GET'&&b){const {rows}=await sql.query(`${paymentSelect} WHERE p.id=$1 OR p.booking_id=$1`,[b]);return rows[0]?ok(res,{payment:paymentJson(rows[0])}):fail(res,404,'Transaksi tidak ditemukan.');}if(method==='DELETE'&&b){await sql.query(`DELETE FROM payments WHERE id=$1 OR booking_id=$1`,[b]);return ok(res,null);}if(method==='PUT'&&b===''){return fail(res,405,'Metode pembayaran tidak didukung.');}if(method==='PUT'&&c==='verify'){const d=body(req),approve=d.approve!==false,status=approve?'verified':'rejected';const {rows}=await sql.query(`UPDATE payments SET status=$1,rejection_reason=$2,verified_at=CASE WHEN $3 THEN NOW() ELSE NULL END WHERE id=$4 RETURNING booking_id,user_id`,[status,d.reason??null,approve,b]);if(!rows[0])return fail(res,404,'Transaksi tidak ditemukan.');await sql.query(`UPDATE bookings SET booking_status=$1 WHERE id=$2`,[approve?'confirmed':'pending_payment',rows[0].booking_id]);const booking=(await sql.query(`SELECT booking_code FROM bookings WHERE id=$1`,[rows[0].booking_id])).rows[0];await notify(rows[0].user_id,approve?'Pembayaran Dikonfirmasi':'Pembayaran Ditolak',approve?`Pembayaran booking ${booking.booking_code} telah diverifikasi.`:`Bukti pembayaran booking ${booking.booking_code} ditolak. ${d.reason??''}`,approve?'paymentVerified':'paymentRejected',rows[0].booking_id,booking.booking_code);return ok(res,null);}}
@@ -219,6 +228,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return fail(res, 400, detail);
     }
     return fail(res, 500, 'Terjadi kendala saat memproses permintaan. Silakan coba kembali.');
+  }
+}
+
+async function deleteBookingAndHistory(sql: Pool, bookingId: string, user: any): Promise<boolean> {
+  const client = await sql.connect();
+  try {
+    await client.query('BEGIN');
+    const booking = await client.query(
+      `SELECT product_id FROM bookings WHERE id=$1 AND ($2='admin' OR user_id=$3) FOR UPDATE`,
+      [bookingId, user.role, user.id],
+    );
+    if (!booking.rows[0]) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    const removedReviews = await client.query(
+      `DELETE FROM reviews WHERE booking_id=$1 RETURNING product_id`,
+      [bookingId],
+    );
+    await client.query(`DELETE FROM payments WHERE booking_id=$1`, [bookingId]);
+    await client.query(`UPDATE notifications SET booking_id=NULL WHERE booking_id=$1`, [bookingId]);
+    await client.query(`DELETE FROM bookings WHERE id=$1`, [bookingId]);
+
+    const productIds = [...new Set(removedReviews.rows
+      .map((review: any) => review.product_id)
+      .filter(Boolean))];
+    for (const productId of productIds) {
+      await client.query(
+        `UPDATE products SET rating=COALESCE((SELECT AVG(rating)::numeric(3,2) FROM reviews WHERE product_id=$1),5),review_count=(SELECT COUNT(*)::int FROM reviews WHERE product_id=$1) WHERE id=$1`,
+        [productId],
+      );
+    }
+
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* transaction may already be closed */ }
+    throw error;
+  } finally {
+    client.release();
   }
 }
 

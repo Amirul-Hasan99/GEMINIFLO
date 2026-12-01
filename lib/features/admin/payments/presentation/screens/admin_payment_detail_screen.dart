@@ -49,16 +49,16 @@ class _AdminPaymentDetailScreenState
     }
   }
 
-  void _confirmDeletePayment(Payment payment) {
+  void _confirmDeleteBooking(Payment payment) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text(
-          'Hapus Riwayat Pembayaran?',
+          'Hapus Booking dan Pembayaran?',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         content: Text(
-          'Apakah Anda yakin ingin menghapus data riwayat pembayaran untuk ${payment.bookingCode}? Tindakan ini tidak dapat dibatalkan.',
+          'Booking ${payment.bookingCode} beserta pembayaran, bukti transfer, dan ulasan terkait akan dihapus permanen. Ketersediaan papan bunga akan dihitung ulang dan dapat kembali tersedia jika tidak ada booking aktif lain.',
         ),
         actions: [
           TextButton(
@@ -75,7 +75,7 @@ class _AdminPaymentDetailScreenState
               setState(() => _isProcessing = true);
               final success = await ref
                   .read(adminPaymentsListProvider.notifier)
-                  .deletePayment(payment.id);
+                  .deleteBooking(payment.bookingId);
               if (!mounted) return;
               setState(() => _isProcessing = false);
 
@@ -94,9 +94,12 @@ class _AdminPaymentDetailScreenState
                   context.go(RouteNames.adminPayments);
                 }
               } else {
+                final error = ref.read(adminPaymentsListProvider).error;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Gagal menghapus riwayat pembayaran'),
+                  SnackBar(
+                    content: Text(
+                      'Gagal menghapus booking: ${error ?? "silakan coba lagi."}',
+                    ),
                     backgroundColor: AppColors.statusError,
                   ),
                 );
@@ -303,10 +306,10 @@ class _AdminPaymentDetailScreenState
         actions: [
           IconButton(
             icon: const Icon(Icons.delete_outline, color: Colors.white),
-            tooltip: 'Hapus Riwayat Pembayaran',
+            tooltip: 'Hapus Booking dan Pembayaran',
             onPressed: _isProcessing
                 ? null
-                : () => _confirmDeletePayment(payment),
+                : () => _confirmDeleteBooking(payment),
           ),
         ],
       ),
@@ -511,11 +514,11 @@ class _AdminPaymentDetailScreenState
             ),
             const SizedBox(height: AppSpacing.sm),
             AppButton(
-              text: 'Hapus Riwayat Pembayaran',
+              text: 'Hapus Booking dan Pembayaran',
               type: ButtonType.danger,
               onPressed: _isProcessing
                   ? null
-                  : () => _confirmDeletePayment(payment),
+                  : () => _confirmDeleteBooking(payment),
               width: double.infinity,
               icon: const Icon(
                 Icons.delete_outline,

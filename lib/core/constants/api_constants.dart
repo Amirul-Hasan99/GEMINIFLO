@@ -70,6 +70,7 @@ class ApiConstants {
   static String adminCategoryDetail(String id) => '/admin/categories/$id';
   static const String adminBookings = '/admin/bookings';
   static String adminBookingDetail(String id) => '/admin/bookings/$id';
+  static String adminBookingDelete(String id) => '/admin/bookings/$id';
   static const String adminPayments = '/admin/payments';
   static String adminPaymentDetail(String id) => '/admin/payments/$id';
   static String adminPaymentVerify(String id) => '/admin/payments/$id/verify';

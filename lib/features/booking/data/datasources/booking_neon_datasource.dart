@@ -83,6 +83,8 @@ class BookingNeonDataSource {
       _client.post(ApiConstants.bookingCancel(id), data: {'reason': reason});
   Future<void> deleteBooking(String id) async =>
       _client.delete(ApiConstants.bookingDetail(id));
+  Future<void> deleteAdminBooking(String id) async =>
+      _client.delete(ApiConstants.adminBookingDelete(id));
   static Booking _fromJson(Map<String, dynamic> j) => Booking(
     id: '${j['id']}',
     bookingCode: '${j['bookingCode'] ?? j['booking_code']}',

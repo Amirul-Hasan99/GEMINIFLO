@@ -73,7 +73,10 @@ class MyBookingsNotifier extends Notifier<MyBookingsState> {
   }
 
   Future<void> cancelBooking(String id, {String? reason}) async {
-    final productId = state.bookings.where((b) => b.id == id).firstOrNull?.productId;
+    final productId = state.bookings
+        .where((b) => b.id == id)
+        .firstOrNull
+        ?.productId;
     final repo = ref.read(bookingRepositoryProvider);
     await repo.cancelBooking(id, reason: reason);
     await loadBookings();
@@ -91,22 +94,41 @@ class MyBookingsNotifier extends Notifier<MyBookingsState> {
   }
 
   Future<void> updateBookingStatus(String id, BookingStatus status) async {
-    final productId = state.bookings.where((b) => b.id == id).firstOrNull?.productId;
+    final productId = state.bookings
+        .where((b) => b.id == id)
+        .firstOrNull
+        ?.productId;
     await ref.read(bookingRepositoryProvider).updateBookingStatus(id, status);
     await loadBookings();
     _refreshAvailability(productId);
   }
 
   Future<void> markReturned(String id) async {
-    final productId = state.bookings.where((b) => b.id == id).firstOrNull?.productId;
+    final productId = state.bookings
+        .where((b) => b.id == id)
+        .firstOrNull
+        ?.productId;
     await ref.read(bookingRepositoryProvider).markReturned(id);
     await loadBookings();
     _refreshAvailability(productId);
   }
 
   Future<void> deleteBooking(String id) async {
-    final productId = state.bookings.where((b) => b.id == id).firstOrNull?.productId;
+    final productId = state.bookings
+        .where((b) => b.id == id)
+        .firstOrNull
+        ?.productId;
     await ref.read(bookingRepositoryProvider).deleteBooking(id);
+    await loadBookings();
+    _refreshAvailability(productId);
+  }
+
+  Future<void> deleteAdminBooking(String id) async {
+    final productId = state.bookings
+        .where((b) => b.id == id)
+        .firstOrNull
+        ?.productId;
+    await ref.read(bookingNeonDataSourceProvider).deleteAdminBooking(id);
     await loadBookings();
     _refreshAvailability(productId);
   }

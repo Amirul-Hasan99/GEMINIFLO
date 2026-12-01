@@ -180,12 +180,13 @@ class AdminPaymentsNotifier extends Notifier<AdminPaymentsState> {
     }
   }
 
-  Future<bool> deletePayment(String id) async {
+  Future<bool> deleteBooking(String bookingId) async {
     try {
-      await ref.read(paymentNeonDataSourceProvider).delete(id);
+      await ref.read(myBookingsProvider.notifier).deleteAdminBooking(bookingId);
       await loadPayments();
       return true;
-    } catch (_) {
+    } catch (error) {
+      state = state.copyWith(isLoading: false, error: error.toString());
       return false;
     }
   }

@@ -110,7 +110,9 @@ class AdminBookingsScreen extends ConsumerWidget {
     if (shouldDelete != true) return;
 
     try {
-      await ref.read(myBookingsProvider.notifier).deleteBooking(booking.id);
+      await ref
+          .read(myBookingsProvider.notifier)
+          .deleteAdminBooking(booking.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

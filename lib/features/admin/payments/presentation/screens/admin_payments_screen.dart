@@ -154,11 +154,11 @@ class AdminPaymentsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text(
-          'Hapus Riwayat Pembayaran?',
+          'Hapus Booking dan Pembayaran?',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         content: Text(
-          'Apakah Anda yakin ingin menghapus riwayat pembayaran ${payment.bookingCode}? Data ini akan dihapus dari riwayat transaksi sistem.',
+          'Booking ${payment.bookingCode} beserta pembayaran, bukti transfer, dan ulasan terkait akan dihapus permanen. Ketersediaan papan bunga akan dihitung ulang dan dapat kembali tersedia jika tidak ada booking aktif lain.',
         ),
         actions: [
           TextButton(
@@ -174,14 +174,15 @@ class AdminPaymentsScreen extends ConsumerWidget {
               Navigator.pop(ctx);
               final success = await ref
                   .read(adminPaymentsListProvider.notifier)
-                  .deletePayment(payment.id);
+                  .deleteBooking(payment.bookingId);
               if (context.mounted) {
+                final error = ref.read(adminPaymentsListProvider).error;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
                       success
-                          ? 'Riwayat pembayaran ${payment.bookingCode} berhasil dihapus'
-                          : 'Gagal menghapus pembayaran',
+                          ? 'Booking ${payment.bookingCode} dan pembayarannya berhasil dihapus. Ketersediaan papan diperbarui.'
+                          : 'Gagal menghapus booking: ${error ?? "silakan coba lagi."}',
                     ),
                     backgroundColor: success
                         ? AppColors.statusSuccess
@@ -190,7 +191,7 @@ class AdminPaymentsScreen extends ConsumerWidget {
                 );
               }
             },
-            child: const Text('Hapus'),
+            child: const Text('Hapus booking'),
           ),
         ],
       ),
