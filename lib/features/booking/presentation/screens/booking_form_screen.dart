@@ -11,6 +11,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../widgets/booking_availability_calendar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../catalog/presentation/providers/catalog_provider.dart';
 import '../../domain/entities/booking.dart';
@@ -135,27 +136,18 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
   }
 
   Future<void> _pickDate() async {
-    final earliestDate = DateUtils.dateOnly(
-      DateTime.now().add(const Duration(days: 1)),
-    );
-    final selectedDate = _startDate;
-    final initialDate =
-        selectedDate == null || selectedDate.isBefore(earliestDate)
-        ? earliestDate
-        : selectedDate;
-    final picked = await showDatePicker(
+    final picked = await showDialog<DateTime>(
       context: context,
-      initialDate: initialDate,
-      firstDate: earliestDate,
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      builder: (context, child) => Theme(
-        data: ThemeData(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
-        ),
-        child: child!,
+      builder: (context) => BookingAvailabilityCalendar(
+        productId: widget.productId,
+        apiClient: ref.read(apiClientProvider),
+        initialDate: _startDate,
+        excludeBookingId: widget.initialBooking?.id,
       ),
     );
-    if (picked != null) setState(() => _startDate = picked);
+    if (picked != null) {
+      setState(() => _startDate = picked);
+    }
   }
 
   Future<void> _submit(String productName, double productPrice) async {

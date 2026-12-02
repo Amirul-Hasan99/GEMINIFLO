@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
+import { createHash, createPublicKey, createSign, randomUUID, verify } from 'node:crypto';
 
 const tokenId = () => `NTF-${randomUUID()}`;
 const userId = () => `USR-${randomUUID()}`;
@@ -16,6 +16,77 @@ export async function expirePendingBookings(sql: any) {
   const { rows } = await sql.query(`UPDATE bookings SET booking_status='expired' WHERE booking_status='pending_payment' AND payment_deadline<=NOW() RETURNING id,user_id,booking_code`);
   for (const booking of rows) {
     await sql.query('INSERT INTO notifications(id,user_id,title,message,type,booking_id,booking_code) VALUES($1,$2,$3,$4,$5,$6,$7)', [tokenId(), booking.user_id, 'Batas pembayaran terlewati', `Booking ${booking.booking_code} kedaluwarsa; stok telah tersedia kembali.`, 'orderStatusChanged', booking.id, booking.booking_code]);
+    await sendPushNotification(sql, booking.user_id, 'Batas pembayaran terlewati', `Booking ${booking.booking_code} kedaluwarsa; stok telah tersedia kembali.`, booking.id, booking.booking_code);
+  }
+}
+
+let fcmAccessToken: { value: string; expiresAt: number } | undefined;
+const fcmCredentials = () => {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as { project_id: string; client_email: string; private_key: string; token_uri?: string };
+  } catch {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON bukan JSON yang valid.');
+  }
+};
+
+async function getFcmAccessToken(credentials: NonNullable<ReturnType<typeof fcmCredentials>>) {
+  if (fcmAccessToken && fcmAccessToken.expiresAt > Date.now() + 60_000) return fcmAccessToken.value;
+  const tokenUri = credentials.token_uri ?? 'https://oauth2.googleapis.com/token';
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
+    iss: credentials.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: tokenUri,
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(unsigned);
+  const assertion = `${unsigned}.${signer.sign(credentials.private_key).toString('base64url')}`;
+  const response = await fetch(tokenUri, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('Token akses Firebase Messaging tidak dapat dibuat.');
+  const result = await response.json() as { access_token: string; expires_in?: number };
+  fcmAccessToken = { value: result.access_token, expiresAt: Date.now() + (result.expires_in ?? 3600) * 1000 };
+  return result.access_token;
+}
+
+export async function sendPushNotification(sql: any, userId: string, title: string, message: string, bookingId?: string, bookingCode?: string) {
+  try {
+    const credentials = fcmCredentials();
+    if (!credentials?.project_id || !credentials.client_email || !credentials.private_key) return;
+    if (credentials.project_id !== firebaseProjectId) {
+      console.error('FCM dilewati: service account bukan milik proyek Firebase aplikasi.');
+      return;
+    }
+    const { rows } = await sql.query('SELECT token FROM user_fcm_tokens WHERE user_id=$1', [userId]);
+    if (!rows.length) return;
+    const accessToken = await getFcmAccessToken(credentials);
+    await Promise.all(rows.map(async ({ token }: { token: string }) => {
+      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${credentials.project_id}/messages:send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ message: {
+          token,
+          notification: { title, body: message },
+          data: { bookingId: bookingId ?? '', bookingCode: bookingCode ?? '' },
+          android: { priority: 'high' },
+        } }),
+      });
+      if (response.status === 404 || response.status === 410) {
+        await sql.query('DELETE FROM user_fcm_tokens WHERE token=$1', [token]);
+      }
+    }));
+  } catch (error) {
+    console.error('FCM push gagal dikirim:', error instanceof Error ? error.message : 'kesalahan tidak diketahui');
   }
 }
 
@@ -125,10 +196,34 @@ export async function productAvailability(req: any, res: any, sql: any, productI
   const end = new Date(String(req.query.end_date ?? ''));
   if (!Number.isFinite(start.valueOf()) || !Number.isFinite(end.valueOf()) || end <= start) return res.status(400).json({ success: false, message: 'Rentang tanggal tidak valid.' });
   const excludeId = String(req.query.exclude_booking_id ?? '') || null;
-  const result = await sql.query(`SELECT p.stock,p.stock_available,GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-COUNT(b.id)::int) AS available FROM products p LEFT JOIN bookings b ON b.product_id=p.id AND b.returned_at IS NULL AND ($2::text IS NULL OR b.id<>$2) AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())) WHERE p.id=$1 AND p.is_active AND p.is_available GROUP BY p.id`, [productId, excludeId]);
+  const result = await sql.query(`SELECT p.stock,p.stock_available,GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-COUNT(b.id)::int) AS available FROM products p LEFT JOIN bookings b ON b.product_id=p.id AND b.returned_at IS NULL AND b.start_date<$3 AND b.end_date>$2 AND ($4::text IS NULL OR b.id<>$4) AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())) WHERE p.id=$1 AND p.is_active AND p.is_available GROUP BY p.id`, [productId, start, end, excludeId]);
   if (!result.rows[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
   const available = Number(result.rows[0].available);
   return res.status(200).json({ success: true, data: { available, is_available: available > 0 } });
+}
+
+export async function productAvailabilityCalendar(req: any, res: any, sql: any, productId: string) {
+  const month = String(req.query.month ?? '');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ success: false, message: 'Bulan kalender tidak valid.' });
+  const excludeId = String(req.query.exclude_booking_id ?? '') || null;
+  const result = await sql.query(`WITH days AS (
+    SELECT generate_series($2::date, ($2::date + INTERVAL '1 month - 1 day')::date, INTERVAL '1 day')::date AS day
+  )
+  SELECT to_char(d.day,'YYYY-MM-DD') AS day
+  FROM products p CROSS JOIN days d
+  WHERE p.id=$1 AND p.is_active AND p.is_available
+    AND (SELECT COUNT(*) FROM bookings b
+      WHERE b.product_id=p.id AND b.returned_at IS NULL
+        AND b.start_date<((d.day+1)::timestamp AT TIME ZONE 'Asia/Jakarta')
+        AND b.end_date>(d.day::timestamp AT TIME ZONE 'Asia/Jakarta')
+        AND ($3::text IS NULL OR b.id<>$3)
+        AND (b.booking_status IN ('confirmed','processing','ready','completed')
+          OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())))
+      >= GREATEST(1,LEAST(COALESCE(p.stock,p.stock_available,1),COALESCE(p.stock_available,p.stock,1)))
+  ORDER BY d.day`, [productId, `${month}-01`, excludeId]);
+  const product = await sql.query('SELECT id FROM products WHERE id=$1 AND is_active AND is_available', [productId]);
+  if (!product.rows[0]) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
+  return res.status(200).json({ success: true, data: { unavailable_dates: result.rows.map((row: { day: string }) => row.day) } });
 }
 
 export async function catalogProducts(req: any, res: any, sql: any, adminView = false, productId?: string) {
@@ -139,7 +234,7 @@ export async function catalogProducts(req: any, res: any, sql: any, adminView = 
   if (req.query.category_id) { args.push(req.query.category_id); filters.push(`p.category_id=$${args.length}`); }
   if (req.query.search) { args.push(`%${req.query.search}%`); filters.push(`(p.name ILIKE $${args.length} OR p.sku ILIKE $${args.length} OR p.category_name ILIKE $${args.length})`); }
   const order = req.query.sort_by === 'price_asc' ? 'p.price ASC' : req.query.sort_by === 'price_desc' ? 'p.price DESC' : 'p.created_at DESC,p.id ASC';
-  const expression = `(SELECT COUNT(*)::int FROM bookings b WHERE b.product_id=p.id AND b.returned_at IS NULL AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())))`;
+  const expression = `(SELECT COUNT(*)::int FROM bookings b WHERE b.product_id=p.id AND b.returned_at IS NULL AND b.start_date<=NOW() AND b.end_date>NOW() AND (b.booking_status IN ('confirmed','processing','ready','completed') OR (b.booking_status='pending_payment' AND b.payment_deadline>NOW())))`;
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
   const result = await sql.query(`SELECT p.*,GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-${expression})::int AS stock_available,CASE WHEN GREATEST(0,LEAST(COALESCE(p.stock,p.stock_available),p.stock_available)-${expression})<=0 THEN 'unavailable' ELSE 'available' END AS availability_status FROM products p ${where} ORDER BY ${order}`, args);
   if (productId) return result.rows[0] ? res.status(200).json({ product: result.rows[0] }) : res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
@@ -213,6 +308,7 @@ export async function markBookingReturned(res: any, sql: any, bookingId: string)
   if (!result.rows[0]) return res.status(409).json({ success: false, message: 'Booking harus siap atau selesai dan belum pernah dikembalikan.' });
   const booking = result.rows[0];
   await sql.query('INSERT INTO notifications(id,user_id,title,message,type,booking_id,booking_code) VALUES($1,$2,$3,$4,$5,$6,$7)', [tokenId(), booking.user_id, 'Papan bunga telah dikembalikan', `Pengembalian booking ${booking.booking_code} telah dicatat.`, 'orderStatusChanged', booking.id, booking.booking_code]);
+  await sendPushNotification(sql, booking.user_id, 'Papan bunga telah dikembalikan', `Pengembalian booking ${booking.booking_code} telah dicatat.`, booking.id, booking.booking_code);
   return res.status(200).json({ success: true, data: { returned_at: new Date().toISOString() } });
 }
 
@@ -221,6 +317,7 @@ export async function changeBookingStatus(sql: any, bookingId: string, status: s
   if (!result.rows[0]) return null;
   const booking = result.rows[0];
   await sql.query('INSERT INTO notifications(id,user_id,title,message,type,booking_id,booking_code) VALUES($1,$2,$3,$4,$5,$6,$7)', [tokenId(), booking.user_id, 'Status booking diperbarui', `Booking ${booking.booking_code} kini berstatus ${booking.booking_status}.`, 'orderStatusChanged', booking.id, booking.booking_code]);
+  await sendPushNotification(sql, booking.user_id, 'Status booking diperbarui', `Booking ${booking.booking_code} kini berstatus ${booking.booking_status}.`, booking.id, booking.booking_code);
   return booking;
 }
 
@@ -239,7 +336,7 @@ export async function createBooking(req: any, res: any, sql: any, user: any) {
     await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
     const product = (await client.query('SELECT id,name,price,stock,stock_available FROM products WHERE id=$1 AND is_active AND is_available FOR UPDATE', [productId])).rows[0];
     if (!product) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'Produk tidak tersedia.' }); }
-    const active = (await client.query(`SELECT COUNT(*)::int AS count FROM bookings WHERE product_id=$1 AND returned_at IS NULL AND (booking_status IN ('confirmed','processing','ready','completed') OR (booking_status='pending_payment' AND payment_deadline>NOW()))`, [productId])).rows[0];
+    const active = (await client.query(`SELECT COUNT(*)::int AS count FROM bookings WHERE product_id=$1 AND returned_at IS NULL AND start_date<$3 AND end_date>$2 AND (booking_status IN ('confirmed','processing','ready','completed') OR (booking_status='pending_payment' AND payment_deadline>NOW()))`, [productId, start, end])).rows[0];
     const capacity = Math.max(0, Math.min(Number(product.stock ?? product.stock_available), Number(product.stock_available ?? product.stock)));
     if (Number(active.count) >= capacity) { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'Papan bunga sudah dipesan pada tanggal tersebut.' }); }
     const bookingId = `BKG-${randomUUID()}`;

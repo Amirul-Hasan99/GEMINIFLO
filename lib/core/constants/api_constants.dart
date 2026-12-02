@@ -27,6 +27,8 @@ class ApiConstants {
   static const String products = '/products';
   static String productDetail(String id) => '/products/$id';
   static String productAvailability(String id) => '/products/$id/availability';
+  static String productAvailabilityCalendar(String id) =>
+      '/products/$id/availability-calendar';
   static String productReviews(String id) => '/products/$id/reviews';
   static String bookingReview(String id) => '/bookings/$id/review';
   static const String adminReviews = '/admin/reviews';
@@ -57,6 +59,7 @@ class ApiConstants {
 
   // Notifications
   static const String notifications = '/notifications';
+  static const String fcmDeviceToken = '/devices/fcm-token';
   static String notificationRead(String id) => '/notifications/$id';
   static const String notificationsReadAll = '/notifications/read-all';
   static const String notificationsClear = '/notifications/clear';

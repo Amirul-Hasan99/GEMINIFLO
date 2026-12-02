@@ -152,6 +152,14 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS user_fcm_tokens (
+  token TEXT PRIMARY KEY,
+  user_id VARCHAR(50) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  platform VARCHAR(20) NOT NULL DEFAULT 'android',
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_user_fcm_tokens_user ON user_fcm_tokens(user_id);
+
 -- 6. Customer Saved Addresses
 CREATE TABLE IF NOT EXISTS addresses (
   id VARCHAR(50) PRIMARY KEY,

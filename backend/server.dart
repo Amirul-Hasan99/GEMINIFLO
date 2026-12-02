@@ -186,6 +186,12 @@ Future<void> _prepareDatabase(Pool pool) async {
       booking_code VARCHAR(50), is_read BOOLEAN NOT NULL DEFAULT false,
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )''',
+    '''CREATE TABLE IF NOT EXISTS user_fcm_tokens (
+      token TEXT PRIMARY KEY,
+      user_id VARCHAR(50) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      platform VARCHAR(20) NOT NULL DEFAULT 'android',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )''',
     '''CREATE TABLE IF NOT EXISTS password_reset_tokens (
       token_hash VARCHAR(64) PRIMARY KEY, user_id VARCHAR(50) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -381,6 +387,7 @@ Future<void> _handle(HttpRequest request, Pool pool) async {
     }
     if (segments[1] == 'addresses' ||
         segments[1] == 'favorites' ||
+        segments[1] == 'devices' ||
         segments[1] == 'notifications') {
       final user = await _authenticatedUser(request, pool);
       if (user == null) {
@@ -395,6 +402,8 @@ Future<void> _handle(HttpRequest request, Pool pool) async {
         await _addresses(request, pool, segments, user);
       if (segments[1] == 'favorites')
         await _favorites(request, pool, segments, user);
+      if (segments[1] == 'devices')
+        await _deviceTokens(request, pool, segments, user);
       if (segments[1] == 'notifications')
         await _notifications(request, pool, segments, user);
       return;
@@ -2279,6 +2288,67 @@ Future<void> _favorites(
   );
 }
 
+Future<void> _deviceTokens(
+  HttpRequest request,
+  Pool pool,
+  List<String> segments,
+  Map<String, dynamic> user,
+) async {
+  if (segments.length != 3 || segments[2] != 'fcm-token') {
+    await _apiFailure(
+      request,
+      HttpStatus.notFound,
+      'Rute perangkat tidak ditemukan.',
+    );
+    return;
+  }
+  final body = await _readBody(request);
+  final token = body['token']?.toString().trim() ?? '';
+  if (request.method == 'POST') {
+    if (token.length < 80 || token.length > 4096) {
+      await _apiFailure(
+        request,
+        HttpStatus.badRequest,
+        'Token perangkat tidak valid.',
+      );
+      return;
+    }
+    await pool.execute(
+      Sql.named(
+        '''INSERT INTO user_fcm_tokens(token,user_id,platform,updated_at)
+        VALUES(@token,@user,@platform,NOW()) ON CONFLICT(token) DO UPDATE
+        SET user_id=EXCLUDED.user_id,platform=EXCLUDED.platform,updated_at=NOW()''',
+      ),
+      parameters: {
+        'token': token,
+        'user': user['id'],
+        'platform': body['platform']?.toString() ?? 'android',
+      },
+    );
+    await _respond(request, HttpStatus.ok, {
+      'success': true,
+      'message': 'Perangkat terdaftar untuk notifikasi.',
+      'data': null,
+    });
+    return;
+  }
+  if (request.method == 'DELETE') {
+    await pool.execute(
+      Sql.named(
+        'DELETE FROM user_fcm_tokens WHERE token=@token AND user_id=@user',
+      ),
+      parameters: {'token': token, 'user': user['id']},
+    );
+    await _respond(request, HttpStatus.ok, {'success': true, 'data': null});
+    return;
+  }
+  await _apiFailure(
+    request,
+    HttpStatus.methodNotAllowed,
+    'Metode perangkat tidak didukung.',
+  );
+}
+
 Future<void> _notifications(
   HttpRequest request,
   Pool pool,
@@ -2378,11 +2448,65 @@ Future<void> _products(
   List<String> segments,
 ) async {
   if (segments.length == 4 &&
+      segments[3] == 'availability-calendar' &&
+      request.method == 'GET') {
+    final month = request.uri.queryParameters['month'] ?? '';
+    if (!RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) {
+      throw const FormatException('Bulan kalender tidak valid.');
+    }
+    final rows = await pool.execute(
+      Sql.named('''WITH days AS (
+        SELECT generate_series(@month::date, (@month::date + INTERVAL '1 month - 1 day')::date, INTERVAL '1 day')::date AS day
+      )
+      SELECT to_char(d.day,'YYYY-MM-DD') AS day FROM products p CROSS JOIN days d
+      WHERE p.id=@id AND p.is_active AND p.is_available
+        AND (SELECT COUNT(*) FROM bookings b WHERE b.product_id=p.id
+          AND b.returned_at IS NULL
+          AND b.start_date<((d.day+1)::timestamp AT TIME ZONE 'Asia/Jakarta')
+          AND b.end_date>(d.day::timestamp AT TIME ZONE 'Asia/Jakarta')
+          AND (@exclude::text IS NULL OR b.id<>@exclude)
+          AND (b.booking_status IN ('confirmed','processing','ready','completed') OR
+            (b.booking_status='pending_payment' AND b.payment_deadline>NOW())))
+          >= GREATEST(1,LEAST(COALESCE(p.stock,p.stock_available,1),COALESCE(p.stock_available,p.stock,1)))
+      ORDER BY d.day'''),
+      parameters: {
+        'month': '$month-01',
+        'id': segments[2],
+        'exclude': request.uri.queryParameters['exclude_booking_id'],
+      },
+    );
+    if (rows.isEmpty) {
+      final products = await pool.execute(
+        Sql.named(
+          'SELECT id FROM products WHERE id=@id AND is_active AND is_available',
+        ),
+        parameters: {'id': segments[2]},
+      );
+      if (products.isEmpty) throw StateError('Produk tidak ditemukan.');
+    }
+    await _respond(request, HttpStatus.ok, {
+      'success': true,
+      'data': {
+        'unavailable_dates': rows
+            .map((row) => row.toColumnMap()['day'])
+            .toList(),
+      },
+    });
+    return;
+  }
+  if (segments.length == 4 &&
       segments[3] == 'availability' &&
       request.method == 'GET') {
     final productId = segments[2];
-    final start = _requiredDate(request.uri.queryParameters['start_date']);
-    final end = _requiredDate(request.uri.queryParameters['end_date']);
+    final start = DateTime.tryParse(
+      request.uri.queryParameters['start_date'] ?? '',
+    );
+    final end = DateTime.tryParse(
+      request.uri.queryParameters['end_date'] ?? '',
+    );
+    if (start == null || end == null) {
+      throw const FormatException('Rentang tanggal tidak valid.');
+    }
     final rows = await pool.execute(
       Sql.named('''SELECT p.stock,p.stock_available,COUNT(b.id)::int AS occupied
       FROM products p LEFT JOIN bookings b ON b.product_id=p.id AND b.returned_at IS NULL

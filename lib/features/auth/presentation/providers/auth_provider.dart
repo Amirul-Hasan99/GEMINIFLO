@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/datasources/google_auth_service.dart';
+import '../../../notifications/data/firebase_push_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -85,6 +88,7 @@ class AuthNotifier extends Notifier<AuthState> {
           isAuthenticated: true,
           isLoading: false,
         );
+        unawaited(FirebasePushService.register(ref.read(apiClientProvider)));
       } else {
         state = const AuthState(isAuthenticated: false);
       }
@@ -102,6 +106,7 @@ class AuthNotifier extends Notifier<AuthState> {
         isAuthenticated: true,
         isLoading: false,
       );
+      unawaited(FirebasePushService.register(ref.read(apiClientProvider)));
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
@@ -120,6 +125,7 @@ class AuthNotifier extends Notifier<AuthState> {
         isAuthenticated: true,
         isLoading: false,
       );
+      unawaited(FirebasePushService.register(ref.read(apiClientProvider)));
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
@@ -138,6 +144,7 @@ class AuthNotifier extends Notifier<AuthState> {
         isAuthenticated: true,
         isLoading: false,
       );
+      unawaited(FirebasePushService.register(ref.read(apiClientProvider)));
       return true;
     } catch (error) {
       state = state.copyWith(isLoading: false, errorMessage: error.toString());
@@ -172,6 +179,7 @@ class AuthNotifier extends Notifier<AuthState> {
         isAuthenticated: true,
         isLoading: false,
       );
+      unawaited(FirebasePushService.register(ref.read(apiClientProvider)));
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
@@ -182,6 +190,7 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<void> logout() async {
     state = state.copyWith(isLoading: true);
     try {
+      await FirebasePushService.unregister(ref.read(apiClientProvider));
       await _repository.logout();
     } finally {
       try {
@@ -194,6 +203,7 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<bool> deleteAccount() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
+      await FirebasePushService.unregister(ref.read(apiClientProvider));
       await _repository.deleteAccount();
       try {
         await GoogleAuthService.instance.signOut();
