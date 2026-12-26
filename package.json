@@ -3,21 +3,25 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vercel dev",
     "deploy": "vercel --prod",
     "db:bootstrap": "node --env-file=.env.local scripts/bootstrap.mjs",
+    "db:migrate-data": "node --env-file=.env.local scripts/migrate_neon_to_supabase.mjs",
     "e2e:production": "node scripts/e2e-check.mjs",
     "test:firebase": "node --experimental-strip-types --test test/firebase_token.test.mjs",
     "web:run": "node scripts/flutter_web.mjs run",
     "web:build": "node scripts/flutter_web.mjs build"
   },
-  "dependencies": {
-    "@neondatabase/serverless": "^1.0.2"
-  },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "@vercel/node": "^5.3.0",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

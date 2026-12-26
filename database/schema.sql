@@ -1,7 +1,6 @@
 -- ==============================================================================
 -- GEMINIFLO - FLORAL BOARD (PAPAN BUNGA) BOOKING & RENTAL DATABASE SCHEMA
--- Target DB: Neon Serverless PostgreSQL
--- Database URI: postgresql://<user>:<password>@<host>/<database>?sslmode=require
+-- PostgreSQL schema used by the GEMINIFLO API.
 -- ==============================================================================
 
 -- 1. Categories
@@ -91,6 +90,8 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivery_fee NUMERIC(15, 2) NOT NU
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS installation_fee NUMERIC(15, 2) NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_deadline TIMESTAMP WITH TIME ZONE;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS returned_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS event_start_time TIME NOT NULL DEFAULT '08:00';
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS event_end_time TIME NOT NULL DEFAULT '17:00';
 ALTER TABLE bookings ALTER COLUMN booking_status SET DEFAULT 'pending_payment';
 
 -- 5. Payments (Verification & Proof of Transfer)
@@ -106,6 +107,7 @@ CREATE TABLE IF NOT EXISTS payments (
   verified_at TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_booking_unique ON payments(booking_id);
 
 CREATE TABLE IF NOT EXISTS payment_methods (
   id VARCHAR(50) PRIMARY KEY,

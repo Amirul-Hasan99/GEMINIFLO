@@ -1,12 +1,19 @@
-import { Pool } from '@neondatabase/serverless';
+import { Pool } from 'pg';
 import { createHmac, randomBytes } from 'node:crypto';
 
-if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL belum diatur.');
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error('DATABASE_URL belum diatur.');
 const adminPassword = process.env.ADMIN_PASSWORD;
 if (!adminPassword || adminPassword.length < 12) {
   throw new Error('ADMIN_PASSWORD wajib diatur dengan minimal 12 karakter sebelum bootstrap.');
 }
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const isSupabaseHost = /pooler\.supabase\.com|\.supabase\.co/i.test(connectionString);
+const pool = new Pool({
+  connectionString,
+  max: 1,
+  connectionTimeoutMillis: 5000,
+  ssl: { rejectUnauthorized: !isSupabaseHost },
+});
 const id = (prefix) => `${prefix}-${randomBytes(32).toString('base64url').slice(0, 20)}`;
 const hashPassword = (password, salt) => {
   const hmac = (data) => createHmac('sha256', password).update(data).digest();
@@ -78,5 +85,5 @@ try {
     await pool.query(`UPDATE users SET role='admin',password_salt=$1,password_hash=$2 WHERE id=$3`,[salt,passwordHashValue,existing.id]);
     await pool.query(`DELETE FROM auth_sessions WHERE user_id=$1`,[existing.id]);
   } else await pool.query(`INSERT INTO users(id,name,username,email,role,password_salt,password_hash) VALUES($1,'Admin GEMINIFLO','geminiflo.admin','geminiflo@admin.com','admin',$2,$3)`,[id('ADM'),salt,passwordHashValue]);
-  console.log('Neon schema siap; katalog dan akun admin GEMINIFLO disinkronkan.');
+  console.log('PostgreSQL schema siap; katalog dan akun admin GEMINIFLO disinkronkan.');
 } finally { await pool.end(); }

@@ -11,14 +11,14 @@
 
 ## 1. Executive Architecture Summary
 
-GEMINIFLO adalah sistem aplikasi *digital florist & ceremonial flower board booking platform* yang dirancang dengan standar *enterprise-grade*. Sistem ini dibangun menggunakan arsitektur modular yang memisahkan tanggung jawab secara tegas (*Separation of Concerns*) melalui Clean Architecture, menjamin keterujian (*testability*), skalabilitas penambahan modul bisnis baru, dan kemudahan migrasi dari *mock data source* ke *production database* (Neon Serverless PostgreSQL).
+GEMINIFLO adalah sistem aplikasi *digital florist & ceremonial flower board booking platform* yang dirancang dengan standar *enterprise-grade*. Sistem ini dibangun menggunakan arsitektur modular yang memisahkan tanggung jawab secara tegas (*Separation of Concerns*) melalui Clean Architecture, menjamin keterujian (*testability*), skalabilitas penambahan modul bisnis baru, dan kemudahan migrasi dari *mock data source* ke PostgreSQL melalui API server.
 
 ```mermaid
 graph TD
     UI[Presentation Layer: Screens & Widgets] --> Providers[Riverpod Notifiers & State]
     Providers --> Domain[Domain Layer: Use Cases & Entities]
     Data[Data Layer: Repositories & Data Sources] -.->|Implements Interfaces| Domain
-    Data --> Remote[Remote DB: Neon PostgreSQL / REST API]
+    Data --> Remote[Remote API: Vercel Functions / PostgreSQL]
     Data --> Local[Local Storage: Secure Storage / SharedPreferences]
     Data --> Mock[In-Memory Mock Storage: Static Persistence]
 ```
@@ -33,7 +33,7 @@ graph TD
 | **State Management** | `flutter_riverpod: ^2.5.1` (v3 Notifier) | *Compile-time safety*, modular tanpa *context dependency*, mudah diuji secara isolasi. |
 | **Routing** | `go_router: ^14.2.0` | URL-driven navigation, deep linking, path parameters, dan *declarative auth redirect guards*. |
 | **Network & API** | `dio: ^5.4.3+1` | Interceptor, timeout management, request canceling, dan response serialization. |
-| **Database** | Neon Serverless PostgreSQL (`ep-snowy-haze-at8e3hc2-pooler.c-9.us-east-1.aws.neon.tech`) | Penyimpanan relasional cloud serverless dengan autoscale compute & pooling. |
+| **Database** | Supabase PostgreSQL (target koneksi melalui `DATABASE_URL` pada Vercel API) | Penyimpanan relasional; aplikasi Flutter hanya mengakses backend API. |
 | **Image Handling** | `image_picker: ^1.1.2` | Akses native kamera dan galeri HP, dengan pemrosesan *in-memory bytes* (`Uint8List`) untuk keamanan web. |
 | **External Intent** | `url_launcher: ^6.3.0` | Integrasi komunikasi langsung dengan WhatsApp Admin & Customer. |
 | **Security & Storage** | `flutter_secure_storage: ^9.2.2`, `shared_preferences: ^2.2.3` | Penyimpanan token sesi berenkripsi (Keystore/Keychain) dan preferensi pengguna. |
@@ -72,7 +72,7 @@ GEMINIFLO mengadopsi **Clean Architecture** yang dibagi menjadi 3 lapisan per fi
 ```
 lib/
 ├── core/                               # Core shared infrastructure
-│   ├── config/                         # App config, environment, Firebase/Neon specs
+│   ├── config/                         # App config, environment, Firebase/API specs
 │   │   ├── app_config.dart
 │   │   └── firebase_config.dart
 │   ├── errors/                         # Custom exceptions & failure models

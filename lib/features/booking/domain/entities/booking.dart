@@ -14,7 +14,7 @@ enum BookingStatus {
       case BookingStatus.confirmed:
         return 'Dikonfirmasi';
       case BookingStatus.processing:
-        return 'Booking';
+        return 'Diproses';
       case BookingStatus.ready:
         return 'Siap';
       case BookingStatus.completed:

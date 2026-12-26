@@ -3,7 +3,7 @@ import '../../../../core/network/api_client.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_category.dart';
 
-/// Catalog client for the GEMINIFLO API. The API connects to Neon on the
+/// Catalog client for the GEMINIFLO API. The API connects to PostgreSQL on the
 /// server; database credentials are never included in the Flutter application.
 class CatalogNeonDataSource {
   final ApiClient _client;

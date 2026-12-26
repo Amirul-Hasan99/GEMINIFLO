@@ -5,7 +5,7 @@
 **Document Version**: 1.0.0  
 **Target Release**: Q4 2026  
 **Repository**: [https://github.com/Amirul-Hasan99/GEMINIFLO](https://github.com/Amirul-Hasan99/GEMINIFLO)  
-**Database**: Neon Serverless PostgreSQL (`ep-snowy-haze-at8e3hc2-pooler.c-9.us-east-1.aws.neon.tech`)  
+**Database**: PostgreSQL di sisi backend API (target Supabase; koneksi melalui `DATABASE_URL`)  
 
 ---
 
@@ -104,7 +104,7 @@ Persewaan dan pemesanan papan bunga ucapan (seperti pernikahan, grand opening, d
 | Kategori | Spesifikasi |
 | :--- | :--- |
 | **Performance** | Waktu pemuatan awal di bawah 2.5 detik, transisi layar lancar 60 FPS, serta caching gambar dengan shimmer placeholder. |
-| **Database & Scalability** | Menggunakan Neon Serverless PostgreSQL dengan pooler aktif (`ep-snowy-haze-at8e3hc2-pooler`) untuk latensi rendah dan auto-scaling. |
+| **Database & Scalability** | Menggunakan PostgreSQL server-side melalui connection pooler yang sesuai dengan deployment serverless. |
 | **Security** | Penyimpanan token sesi pengguna terenkripsi via `flutter_secure_storage` serta koneksi database dengan SSL Mode `require`. |
 | **Reliability** | Arsitektur dual-mode: aplikasi beralih ke cache data lokal secara elegan jika terjadi gangguan jaringan agar antarmuka tidak crash. |
 | **Code Quality** | Flutter SDK modern (^3.13.4) dengan aturan linter ketat, menghasilkan 0 error, 0 warning, dan 0 lint pada `flutter analyze`. |
@@ -116,14 +116,14 @@ Persewaan dan pemesanan papan bunga ucapan (seperti pernikahan, grand opening, d
 - **Framework**: Flutter (Dart 3.x)
 - **State Management**: Flutter Riverpod 3 (`^3.4.3`) dengan pola modern `Notifier` dan `NotifierProvider`
 - **Routing**: `go_router` (`^18.0.1`) dengan declarative navigation
-- **Database**: **Neon Serverless PostgreSQL** via driver resmi `postgres: ^3.5.15` (SSL Mode Required)
+- **Database**: PostgreSQL server-side melalui API Vercel; aplikasi Flutter tidak membuka koneksi database langsung.
 - **Local Storage**: `shared_preferences` dan `flutter_secure_storage`
 - **Network / HTTP**: `dio` (`^5.11.1`)
 - **Typography & Icons**: `google_fonts` (Plus Jakarta Sans) beserta Cupertino dan Material Icons
 
 ---
 
-## 6. Database Schema (Neon PostgreSQL)
+## 6. Database Schema (PostgreSQL)
 
 ```mermaid
 erDiagram
@@ -190,6 +190,6 @@ erDiagram
 
 - [x] **Phase 1: UI/UX & Design System Implementation** (16 Screens: Katalog, Booking, Pembayaran, Admin Desk).
 - [x] **Phase 2: State Management & Code Stabilization** (Riverpod 3 migration, zero-lint `flutter analyze`, unit tests passing).
-- [x] **Phase 3: Database Integration** (Neon Serverless PostgreSQL schema initialization, table creation, seed catalog data).
+- [x] **Phase 3: Database Integration** (PostgreSQL schema, table creation, and catalog data).
 - [ ] **Phase 4: Real-time Push & WebSocket Updates** (Integrasi notifikasi status papan bunga & bukti transfer).
 - [ ] **Phase 5: Release Build & Distribution** (Release APK, App Bundle signed, Google Play Store distribution).

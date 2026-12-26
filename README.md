@@ -7,13 +7,15 @@ GEMINIFLO_ adalah aplikasi mobile Flutter terintegrasi untuk pemesanan, persewaa
 
 ## 🔐 Akun dan data
 
-Akun pelanggan dibuat melalui formulir pendaftaran dan disimpan di Neon. Satu-satunya akun admin memakai email `geminiflo@admin.com`; login memerlukan kata sandi yang tersimpan sebagai hash di Neon. Kata sandi admin harus disetel melalui variabel lingkungan `ADMIN_PASSWORD` (minimal 12 karakter) saat menjalankan bootstrap atau backend Dart lokal. Jangan simpan kata sandi di repository. Google Sign-In ditolak untuk akun admin, dan rute admin memeriksa sesi serta role di backend. Backend menghapus akun contoh lama `geminiflo@user.com`, `user@geminiflo.com`, dan `admin@geminiflo.com` saat migrasi.
+Akun pelanggan dan booking disimpan oleh backend pada PostgreSQL. Satu-satunya akun admin memakai email `geminiflo@admin.com`; login memerlukan kata sandi yang tersimpan sebagai hash. Kata sandi admin harus disetel melalui variabel lingkungan `ADMIN_PASSWORD` (minimal 12 karakter) saat menjalankan bootstrap atau backend Dart lokal. Jangan simpan kata sandi di repository. Google Sign-In ditolak untuk akun admin, dan rute admin memeriksa sesi serta role di backend.
 
-Booking pelanggan disimpan ke Neon dengan user ID dari sesi login. Panel admin menampilkan data kontak akun dan detail acara dari booking tersebut.
+Booking pelanggan disimpan melalui API dengan user ID dari sesi login. Panel admin menampilkan data kontak akun dan detail acara dari booking tersebut.
 
-### API Vercel dan Neon
+### API Vercel dan PostgreSQL
 
-API produksi dideploy sebagai Vercel Functions di `https://geminiflo-api.vercel.app/api`. `DATABASE_URL` disimpan sebagai environment variable **Sensitive** di Vercel, bukan di aplikasi Flutter atau Git. Backend memvalidasi Firebase ID token terhadap project `geminiflo-3d7f0`, sehingga `FIREBASE_PROJECT_ID` tidak diperlukan di Vercel. Untuk menjalankan backend Dart lokal, atur `FIREBASE_WEB_API_KEY` pada `.env.local`. Untuk menjalankan bootstrap manual, masukkan `DATABASE_URL` ke `.env.local` yang diabaikan Git lalu jalankan `npm run db:bootstrap`; gunakan hanya saat migrasi awal yang memang diperlukan. Reset kata sandi memerlukan `RESEND_API_KEY` dan `MAIL_FROM` di Environment Variables Vercel.
+API `geminiflo-api` dideploy sebagai Vercel Functions di `https://geminiflo-api.vercel.app/api`. API membaca `DATABASE_URL` dari environment server; jangan taruh URL database di Flutter atau Git. Untuk Supabase di Vercel, gunakan URL **Transaction pooler** dari menu Connect (port `6543`) dengan TLS. Salin `.env.example` menjadi `.env.local` untuk pengujian lokal dan isi hanya dengan kredensial database staging. `RESEND_API_KEY` dan `MAIL_FROM` diperlukan untuk reset kata sandi; `APP_RESET_URL` dan `FIREBASE_SERVICE_ACCOUNT_JSON` mendukung konfigurasi reset/push. Backend memvalidasi Firebase ID token terhadap project `geminiflo-3d7f0`.
+
+Kode koneksi dan migration Supabase sudah tersedia, tetapi environment Vercel dan database production belum diubah. Untuk transfer staging, isi `NEON_DATABASE_URL` dan `SUPABASE_DATABASE_URL` di `.env.local`; pastikan Supabase staging sudah diberi schema dan kosong. Jalankan `npm run db:migrate-data`. Script hanya membaca Neon, mengunci tabel target, membatalkan transaksi jika target berisi data atau hitungan tidak cocok, dan tidak menghapus sumber. Neon tetap tidak disentuh.
 
 Build release Flutter otomatis memakai URL API production. Build debug tetap memakai backend lokal. Untuk mengubah URL saat build, gunakan `--dart-define=API_BASE_URL=https://geminiflo-api.vercel.app/api`.
 
@@ -56,12 +58,12 @@ Build iOS harus dijalankan pada macOS dengan Xcode.
 2. Tambahkan SHA-1 dan SHA-256 signing key Android ke Firebase. Untuk web, tambahkan domain production Vercel ke Firebase Authentication > Settings > Authorized domains, serta origin production dan `http://localhost:7357` ke Authorized JavaScript origins pada OAuth Web Client.
 3. Jalankan `npm run web:run` untuk membuka web lokal di `http://localhost:7357`; API login memakai `https://geminiflo-api.vercel.app/api`. Jalankan `npm run web:build` untuk membuat keluaran web di `build/web` dan gunakan folder tersebut sebagai output deployment web.
 4. Project ID pada konfigurasi saat ini adalah `geminiflo-3d7f0`. Aplikasi web membaca API key dan OAuth Web Client ID dari `android/app/google-services.json`; backend Vercel memakai ID project tersebut secara tetap dan tidak membutuhkan `FIREBASE_PROJECT_ID`.
-5. Sebelum versi API baru dipakai di Neon, jalankan SQL pada `database/migrations/20261125_google_auth_reviews_returns.sql` melalui Neon SQL Editor. Migrasi menambahkan identitas Firebase, waktu pengembalian, tabel ulasan, dan indeks ulasan.
+5. Untuk database Supabase staging baru, tinjau lalu jalankan `database/migrations/20261226_supabase_postgres.sql` melalui SQL Editor Supabase. Setelah target kosong dan URL sumber/target tersedia, jalankan `npm run db:migrate-data` untuk menyalin data dan memeriksa jumlah row. Migration schema hanya membuat skema; script transfer tidak mengubah Neon.
 
 Login Google menghasilkan sesi GEMINIFLO setelah token Firebase diverifikasi. Role admin tetap berasal dari akun yang sudah terdaftar di backend.
 
 1. **Atur koneksi backend:**
-   Atur `NEON_DATABASE_URL` di lingkungan backend. Atur juga `RESEND_API_KEY` dan `MAIL_FROM` dari domain pengirim Resend yang sudah diverifikasi untuk mengirim tautan reset kata sandi; `APP_RESET_URL` opsional (default tautan aplikasi `geminiflo://reset-password`). Jalankan `run_backend.bat` dari folder proyek. API tersedia di port `8000` dan terhubung ke Neon; aplikasi tidak memakai database lokal untuk akun, katalog, alamat, booking, pembayaran, notifikasi, atau pelanggan.
+   Backend Dart lokal lama berjalan di port `8000` dan masih memakai variabel `NEON_DATABASE_URL`; ini terpisah dari Vercel `geminiflo-api` yang memakai `DATABASE_URL`. Untuk pengujian API Supabase staging, arahkan build aplikasi ke backend staging yang sesuai lewat `--dart-define=API_BASE_URL=...`. Jangan gunakan bootstrap otomatis pada database berisi data karena skrip tersebut menghapus beberapa akun contoh.
    Android emulator menggunakan `10.0.2.2`; HP fisik harus memakai alamat IP LAN komputer melalui `--dart-define=API_BASE_URL=http://<IP-KOMPUTER>:8000/api`.
 
 2. **Jalankan Pub Get:**

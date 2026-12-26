@@ -53,3 +53,18 @@ app.*.map.json
 .env*.local
 node_modules/
 /firebase_service_account.json
+
+# Academic reports and presentation exports contain student identity/data.
+# Keep local copies, but do not track or upload them.
+/artifacts/reports/
+/artifacts/presentations/
+/presentasi/
+/.ppt-build/
+/_preview_final/
+/_review_before/
+/_review_after/
+/all-clipboard-contact.png
+/Paper_*.docx
+/Paper_*.pdf
+/_candidate.*
+/Presentasi_*.pptx

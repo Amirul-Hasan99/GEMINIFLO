@@ -36,14 +36,20 @@ if %errorlevel% neq 0 (
     git remote set-url origin https://github.com/Amirul-Hasan99/GEMINIFLO.git
 )
 
+:: Detect current active branch (fallback to main if unavailable)
+set current_branch=main
+for /f "delims=" %%b in ('git rev-parse --abbrev-ref HEAD 2^>nul') do set current_branch=%%b
+if "%current_branch%"=="HEAD" set current_branch=main
+
 echo.
+echo [INFO] Branch aktif: %current_branch%
 echo [STATUS] Status file yang dimodifikasi:
 echo ---------------------------------------------------------------------
 git status -s
 echo ---------------------------------------------------------------------
 echo.
 
-set default_msg=feat: integrate Neon PostgreSQL, PRD, DESIGN, SKILLS and zero-issue code stabilization
+set default_msg=chore: migrate Vercel API database driver to Supabase PostgreSQL
 set /p commit_msg="Masukkan pesan commit [Enter untuk default]: "
 
 if "%commit_msg%"=="" (
@@ -57,15 +63,15 @@ git add .
 echo [2/3] Membuat commit ("%commit_msg%")...
 git commit -m "%commit_msg%"
 
-echo [3/3] Mendorong perubahan ke GitHub (git push -u origin main)...
-git push -u origin main
+echo [3/3] Mendorong perubahan ke GitHub (git push -u origin %current_branch%)...
+git push -u origin %current_branch%
 
 if %errorlevel% neq 0 (
     echo.
     echo [PERHATIAN] Push gagal atau terjadi conflict.
     echo Mencoba pull dengan rebase sebelum push kembali...
-    git pull origin main --rebase
-    git push -u origin main
+    git pull origin %current_branch% --rebase
+    git push -u origin %current_branch%
 )
 
 if %errorlevel% equ 0 (

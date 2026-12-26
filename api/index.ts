@@ -1,64 +1,20 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { Pool } from '@neondatabase/serverless';
+import { Pool } from 'pg';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { bookingReview, catalogProducts, changeBookingStatus, createBooking, deleteReview, expirePendingBookings, FirebaseTokenError, firebaseLogin, listReviews, markBookingReturned, productAvailability, productAvailabilityCalendar, sendPushNotification, verifiedRegistrationClaims } from './feature-routes.js';
 
 const g = globalThis as typeof globalThis & { geminiPool?: Pool };
 const db = () => {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL belum diatur.');
-  return (g.geminiPool ??= new Pool({ connectionString: process.env.DATABASE_URL }));
-};
-let bookingAvailabilitySchema: Promise<void> | undefined;
-const ensureBookingAvailabilitySchema = () => {
-  bookingAvailabilitySchema ??= db()
-    .query(`ALTER TABLE bookings
-      ADD COLUMN IF NOT EXISTS payment_deadline TIMESTAMPTZ,
-      ADD COLUMN IF NOT EXISTS returned_at TIMESTAMPTZ,
-      ADD COLUMN IF NOT EXISTS event_start_time TIME NOT NULL DEFAULT '08:00',
-      ADD COLUMN IF NOT EXISTS event_end_time TIME NOT NULL DEFAULT '17:00'`)
-    .then(() => undefined)
-    .catch((error) => {
-      bookingAvailabilitySchema = undefined;
-      throw error;
-    });
-  return bookingAvailabilitySchema;
-};
-let fcmTokenSchema: Promise<void> | undefined;
-const ensureFcmTokenSchema = () => {
-  fcmTokenSchema ??= (async () => {
-    await db().query(`CREATE TABLE IF NOT EXISTS user_fcm_tokens (
-    token TEXT PRIMARY KEY,
-    user_id VARCHAR(50) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    platform VARCHAR(20) NOT NULL DEFAULT 'android',
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )`);
-    await db().query('CREATE INDEX IF NOT EXISTS idx_user_fcm_tokens_user ON user_fcm_tokens(user_id)');
-  })().catch((error) => {
-    fcmTokenSchema = undefined;
-    throw error;
-  });
-  return fcmTokenSchema;
-};
-let reviewSchema: Promise<void> | undefined;
-const ensureReviewSchema = () => {
-  reviewSchema ??= (async () => {
-    await db().query(`CREATE TABLE IF NOT EXISTS reviews (
-      id VARCHAR(50) PRIMARY KEY,
-      booking_id VARCHAR(50) REFERENCES bookings(id) ON DELETE CASCADE,
-      product_id VARCHAR(50) REFERENCES products(id) ON DELETE CASCADE,
-      user_id VARCHAR(50) REFERENCES users(id) ON DELETE CASCADE,
-      rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
-      comment TEXT,
-      admin_response TEXT,
-      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-    )`);
-    await db().query(`ALTER TABLE reviews ADD COLUMN IF NOT EXISTS admin_response TEXT`);
-    await db().query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_booking_unique ON reviews(booking_id)`);
-  })().catch((error) => {
-    reviewSchema = undefined;
-    throw error;
-  });
-  return reviewSchema;
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error('DATABASE_URL belum diatur.');
+  const isSupabaseHost = /pooler\.supabase\.com|\.supabase\.co/i.test(connectionString);
+  return (g.geminiPool ??= new Pool({
+    connectionString,
+    max: 1,
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 10000,
+    ssl: { rejectUnauthorized: !isSupabaseHost },
+  }));
 };
 let authSessionPolicy: Promise<void> | undefined;
 const ensureAuthSessionPolicy = () => {
@@ -151,22 +107,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const method = req.method ?? 'GET';
   try {
     const sql = db();
-    await ensureBookingAvailabilitySchema();
-    await ensureFcmTokenSchema();
+    if (root === 'health') {
+      await sql.query('SELECT 1');
+      return json(res, 200, { status: 'ok', database: 'ok' });
+    }
     await ensureAuthSessionPolicy();
     await expirePendingBookings(sql);
-    if (root === 'health') return json(res, 200, { status: 'ok' });
     if (root === 'google-login') return await firebaseLogin(req, res, sql);
     if (root === 'products' && b === 'availability-calendar' && method === 'GET') return await productAvailabilityCalendar(req, res, sql, a ?? '');
     if (root === 'products' && b === 'availability' && method === 'GET') return await productAvailability(req, res, sql, a ?? '');
-    if (root === 'products' && b === 'reviews' && method === 'GET') { await ensureReviewSchema(); return await listReviews(req, res, sql, a); }
+    if (root === 'products' && b === 'reviews' && method === 'GET') return await listReviews(req, res, sql, a);
     if (root === 'products' && method === 'GET' && !b) return await catalogProducts(req, res, sql, false, a);
     if (root === 'admin' && a === 'products' && method === 'GET') { const au = await admin(req, res); if (!au) return; return await catalogProducts(req, res, sql, true, b); }
-    if (root === 'admin' && a === 'reviews' && method === 'GET') { const au = await admin(req, res); if (!au) return; await ensureReviewSchema(); return await listReviews(req, res, sql); }
-    if (root === 'admin' && a === 'reviews' && b && method === 'DELETE') { const au = await admin(req, res); if (!au) return; await ensureReviewSchema(); const deleted = await deleteReview(sql, b); return deleted ? ok(res, null, 200, 'Ulasan dihapus dan rating produk diperbarui.') : fail(res, 404, 'Ulasan tidak ditemukan.'); }
+    if (root === 'admin' && a === 'reviews' && method === 'GET') { const au = await admin(req, res); if (!au) return; return await listReviews(req, res, sql); }
+    if (root === 'admin' && a === 'reviews' && b && method === 'DELETE') { const au = await admin(req, res); if (!au) return; const deleted = await deleteReview(sql, b); return deleted ? ok(res, null, 200, 'Ulasan dihapus dan rating produk diperbarui.') : fail(res, 404, 'Ulasan tidak ditemukan.'); }
     if (root === 'admin' && a === 'bookings' && b && c === 'return' && method === 'POST') { const au = await admin(req, res); if (!au) return; return await markBookingReturned(res, sql, b); }
     if (root === 'admin' && a === 'bookings' && b && c === 'status' && method === 'PUT') { const au = await admin(req, res); if (!au) return; const status = val(body(req), 'status'); if (!['pending_payment','confirmed','processing','ready','completed','cancelled','expired'].includes(status)) return fail(res, 400, 'Status booking tidak valid.'); const changed = await changeBookingStatus(sql, b, status); return changed ? ok(res, { booking: bookingJson((await sql.query(`${bookingSelect} WHERE b.id=$1`, [b])).rows[0]) }) : fail(res, 404, 'Booking tidak ditemukan.'); }
-    if (root === 'bookings' && b === 'review' && (method === 'POST' || method === 'GET')) { const u = await auth(req); if (!u) return fail(res, 401, 'Sesi masuk tidak valid.'); await ensureReviewSchema(); return await bookingReview(req, res, sql, a ?? '', u); }
+    if (root === 'bookings' && b === 'review' && (method === 'POST' || method === 'GET')) { const u = await auth(req); if (!u) return fail(res, 401, 'Sesi masuk tidak valid.'); return await bookingReview(req, res, sql, a ?? '', u); }
     if (root === 'bookings' && a && b === 'complete' && method === 'POST') {
       const u = await auth(req);
       if (!u) return fail(res, 401, 'Sesi masuk tidak valid.');
@@ -302,7 +259,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     return fail(res,404,'Rute tidak ditemukan.');
   } catch (e: any) {
-    console.error('API request failed:', e?.message ?? e);
+    const errorCode = typeof e?.code === 'string' ? e.code : undefined;
+    const databaseError = !!errorCode && (/^[0-9A-Z]{5}$/.test(errorCode) || /^(ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)/.test(errorCode));
+    if (databaseError) console.error('Database request failed:', { code: errorCode, constraint: /^[0-9A-Z]{5}$/.test(errorCode!) ? e.constraint ?? undefined : undefined });
+    else console.error('API request failed:', { name: e instanceof Error ? e.name : 'UnknownError' });
+    if (root === 'health') return json(res, 503, { status: 'error', database: 'unavailable' });
     const detail = e instanceof Error ? e.message : '';
     if (e instanceof FirebaseTokenError) return fail(res, 401, detail);
     if (e?.code === '23505') return fail(res, 409, 'Data tersebut sudah digunakan.');
