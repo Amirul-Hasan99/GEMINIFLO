@@ -64,6 +64,7 @@ class HomeScreen extends ConsumerWidget {
                           ? ProductImage(
                               source: user!.avatar,
                               fit: BoxFit.cover,
+                              placeholder: const AppLogo(size: 42, isCircle: true),
                             )
                           : const AppLogo(size: 42, isCircle: true),
                     ),

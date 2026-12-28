@@ -29,16 +29,13 @@ class AppLogo extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(
-        padding: EdgeInsets.all(size * 0.04),
-        child: ClipOval(
-          child: Image.asset(
-            'assets/images/app_logo.png',
-            width: size,
-            height: size,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => GeminifloVectorLogo(size: size),
-          ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/images/app_logo.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => GeminifloVectorLogo(size: size),
         ),
       ),
     );
@@ -98,17 +95,14 @@ class AppHeaderLogo extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(2),
-        child: ClipOval(
-          child: Image.asset(
-            'assets/images/app_logo.png',
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.local_florist,
-              color: Color(0xFFA8435C),
-              size: 22,
-            ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/images/app_logo.png',
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const Icon(
+            Icons.local_florist,
+            color: Color(0xFFA8435C),
+            size: 22,
           ),
         ),
       ),

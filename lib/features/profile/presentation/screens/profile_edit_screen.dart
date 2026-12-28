@@ -143,7 +143,11 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     child: ClipOval(
                       child: _avatarPreview == null || _avatarPreview!.isEmpty
                           ? const AppLogo(size: 100)
-                          : ProductImage(source: _avatarPreview, fit: BoxFit.cover),
+                          : ProductImage(
+                              source: _avatarPreview,
+                              fit: BoxFit.cover,
+                              placeholder: const AppLogo(size: 100),
+                            ),
                     ),
                   ),
                   CircleAvatar(

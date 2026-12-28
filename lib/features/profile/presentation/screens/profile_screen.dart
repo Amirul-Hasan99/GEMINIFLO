@@ -45,7 +45,11 @@ class ProfileScreen extends ConsumerWidget {
                       child: ClipOval(
                         child: avatar == null || avatar.isEmpty
                             ? const AppLogo(size: 54, isCircle: true)
-                            : ProductImage(source: avatar, fit: BoxFit.cover),
+                            : ProductImage(
+                                source: avatar,
+                                fit: BoxFit.cover,
+                                placeholder: const AppLogo(size: 54, isCircle: true),
+                              ),
                       ),
                     ),
                     const SizedBox(width: 11),
