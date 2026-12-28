@@ -88,7 +88,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     'http://localhost:7357',
     'http://127.0.0.1:7357',
   ]);
-  if (origin && allowedOrigins.has(origin)) {
+  const isAllowedOrigin = !!origin && (
+    allowedOrigins.has(origin) ||
+    /^https:\/\/geminiflo-[a-z0-9-]+-herewithsans-project\.vercel\.app$/.test(origin) ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  );
+  if (isAllowedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
   }
